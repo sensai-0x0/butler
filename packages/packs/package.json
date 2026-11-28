@@ -1,0 +1,10 @@
+{
+  "name": "@butler/packs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Workflow pack builder, Ed25519 2-of-3 signer and device-side verifier",
+  "main": "pack.js",
+  "scripts": {
+    "test": "node --test test/pack.test.js"
+  }
+}

@@ -5,24 +5,24 @@
 *                                   @metacogna-lab
 
 # Telemetry and aggregation: what may ever leave the device
-/extension/lib/teamlog.js           @metacogna-lab
-/extension/lib/core.js              @metacogna-lab
-/docs/03-technical-spec.md          @metacogna-lab
+/apps/extension/lib/teamlog.js           @metacogna-lab
+/apps/extension/lib/core.js              @metacogna-lab
+/plans/03-technical-spec.md         @metacogna-lab
 
 # Pack building, signing and verification
-/tools/pack/                        @metacogna-lab
-/packs/                             @metacogna-lab
+/packages/packs/                    @metacogna-lab
+/demos/dogfood/                     @metacogna-lab
 
 # Token storage and permissions
-/extension/lib/secrets.js           @metacogna-lab
-/extension/manifest.json            @metacogna-lab
-/extension/plugins/                 @metacogna-lab
+/apps/extension/lib/secrets.js           @metacogna-lab
+/apps/extension/manifest.json            @metacogna-lab
+/apps/extension/plugins/                 @metacogna-lab
 
 # Code that runs on third-party pages
-/extension/content/                 @metacogna-lab
+/apps/extension/content/                 @metacogna-lab
 
 # Release build (strips the test hook)
-/extension/scripts/build-release.js @metacogna-lab
+/apps/extension/scripts/build-release.js @metacogna-lab
 
 # Repo rules themselves
 /.github/                           @metacogna-lab

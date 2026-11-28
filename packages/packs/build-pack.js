@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Build an unsigned draft pack from team exports.
- * Usage: node tools/pack/build-pack.js --version 2026.12.0 --out packs/drafts/2026.12.0 export1.json export2.json */
+ * Usage: node packages/packs/build-pack.js --version 2026.12.0 --out packs-out/2026.12.0 export1.json export2.json */
 'use strict';
 const fs = require('fs');
 const path = require('path');

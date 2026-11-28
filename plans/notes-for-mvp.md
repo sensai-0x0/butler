@@ -1,6 +1,6 @@
 # Notes for the Butler MVP
 
-Nov 28, 2026 · from the browser extension POC (`butler-extension/`)
+Nov 28, 2026 · from the browser extension POC (`apps/extension/`)
 
 This file lists what the POC proves, what it fakes or skips, and what the full MVP needs. Keep the spec's rule at every choice: take the more reliable option, keep latency low, and run steps in order only where they depend on each other.
 
@@ -115,10 +115,10 @@ Not proven: anything on the real chatgpt.com and claude.ai, the real APIs, real 
 
 ## Repo layout
 
-- `extension/`: the POC source (load unpacked; see its `README.md`)
-- `docs/notes-for-mvp.md`: this file
-- `docs/`: the PRD, Architecture, Technical spec, Roadmap, UX, Roadmap to first paying user, and the team plan
-- `docs/assets/chip-preview.png`: the preview chip from the headless run
+- `apps/extension/`: the POC source (load unpacked; see its `README.md`)
+- `plans/`: this file, the PRD, Architecture, Technical spec, Roadmap, UX, Roadmap to first paying user, and the team plan
+- `plans/assets/chip-preview.png`: the preview chip from the headless run
+- `packages/packs/` and `demos/dogfood/`: pack tooling and the dogfood loop
 
 ## Done since the handoff
 

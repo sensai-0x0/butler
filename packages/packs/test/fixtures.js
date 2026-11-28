@@ -3,7 +3,7 @@
  * and docs; R&D mostly turns ChatGPT answers into GitHub issues, often chained with Linear.
  * Built through the extension's own teamlog.js, so the format cannot drift. */
 'use strict';
-const TL = require('../../../extension/lib/teamlog.js');
+const TL = require('../../../apps/extension/lib/teamlog.js');
 
 const T0 = Date.UTC(2026, 10, 23, 9); // Monday of 2026-W48
 let seq = 0;
@@ -46,6 +46,8 @@ if (require.main === module) {
   const fs = require('fs');
   const path = require('path');
   const f = fixtures();
-  for (const k of Object.keys(f)) fs.writeFileSync(path.join(__dirname, 'fixtures', k + '.export.json'), JSON.stringify(f[k], null, 2) + '\n');
-  console.log('wrote fixtures');
+  const out = process.argv[2] || path.join(__dirname, '..', '..', '..', 'demos', 'dogfood', 'exports');
+  fs.mkdirSync(out, { recursive: true });
+  for (const k of Object.keys(f)) fs.writeFileSync(path.join(out, k + '.export.json'), JSON.stringify(f[k], null, 2) + '\n');
+  console.log('wrote synthetic exports to ' + out);
 }

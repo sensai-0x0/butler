@@ -1,6 +1,6 @@
 /* Pack v0 builder and verifier. Node only, no dependencies.
  *
- * build()  turns the founders' team exports (extension/lib/teamlog.js format) into a draft
+ * build()  turns the founders' team exports (apps/extension/lib/teamlog.js format) into a draft
  *          workflow pack in the technical spec's format: manifest + body, unsigned.
  * sign()   adds one Ed25519 signature over the canonical manifest.
  * verify() runs the spec's device-side checks 1 to 5 (cohort, rule 6, stays on the device).
@@ -9,7 +9,7 @@
  * The review checklist still flags shapes that come from a single contributor. */
 'use strict';
 const crypto = require('crypto');
-const TL = require('../../extension/lib/teamlog.js');
+const TL = require('../../apps/extension/lib/teamlog.js');
 
 const PACK = 'butler.core';
 const CORE = {
@@ -237,14 +237,14 @@ function reviewMarkdown(res) {
     '## Checklist before signing (both signers)',
     '',
     '- [ ] Every export was produced by the extension and handed over by its owner; none was edited by hand.',
-    '- [ ] `node tools/pack/build-pack.js` rebuilt the same `contentSha256` from the same exports on the second signer\'s machine.',
+    '- [ ] `node packages/packs/build-pack.js` rebuilt the same `contentSha256` from the same exports on the second signer\'s machine.',
     '- [ ] No template uses an action, site or permission the installed client lacks (the verifier checks this; confirm it passed).',
     '- [ ] Chains marked "one contributor" are habits you are both happy to suggest to every new user.',
     '- [ ] Accept priors look plausible: no workflow above 0.8 or below 0.2 mean without a reason.',
     '- [ ] `expires` (' + manifest.expires + ') and `minClient` (' + manifest.minClient + ') are right.',
     '- [ ] `cohort` is stage 0 (internal dogfood). Change it only through the staged rollout (1/10/50/100%).',
     '- [ ] `revokes` lists any bad earlier version.',
-    '- [ ] Signed with two of the three offline keys (`node tools/pack/sign.js`), and `verify` passes with the pinned public keys.',
+    '- [ ] Signed with two of the three offline keys (`node packages/packs/sign.js`), and `verify` passes with the pinned public keys.',
     '- [ ] Previous two good packs are kept for rollback.',
     '');
   return lines.join('\n');

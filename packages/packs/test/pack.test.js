@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../pack.js');
-const TL = require('../../../extension/lib/teamlog.js');
-const { fixtures, T0 } = require('./make-fixtures.js');
+const TL = require('../../../apps/extension/lib/teamlog.js');
+const { fixtures, T0 } = require('./fixtures.js');
 
 const NOW = T0 + 7 * 864e5;
 const build = (exps, o) => P.build(exps || Object.values(fixtures()), Object.assign({ version: '2026.12.0', now: NOW }, o || {}));

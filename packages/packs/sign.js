@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* Pack signing. Private keys live offline with each signer and are never committed.
- *   node tools/pack/sign.js keygen <kid> <dir>        writes <kid>.key.pem (private) and <kid>.pub.pem
- *   node tools/pack/sign.js sign <kid> <key.pem> <packDir>
- *   node tools/pack/sign.js verify <packDir> <kid>=<pub.pem> [<kid>=<pub.pem> ...] */
+ *   node packages/packs/sign.js keygen <kid> <dir>        writes <kid>.key.pem (private) and <kid>.pub.pem
+ *   node packages/packs/sign.js sign <kid> <key.pem> <packDir>
+ *   node packages/packs/sign.js verify <packDir> <kid>=<pub.pem> [<kid>=<pub.pem> ...] */
 'use strict';
 const fs = require('fs');
 const path = require('path');

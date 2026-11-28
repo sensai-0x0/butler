@@ -90,7 +90,7 @@ test/                  unit tests and headless e2e
 
 ## Team dogfood export (opt-in)
 
-Settings → **Team dogfood export**. Off by default. When on, Butler keeps a local log of the shape of each run (site, trigger, which steps, one coarse gap bucket, the week) and response counts. No text, titles, links, teams, repos or exact times. Use **See exactly what is exported**, then **Export to a file** and hand the file over yourself. Turning it off, or Delete everything, deletes the log. The files feed `tools/pack/` (pack v0).
+Settings → **Team dogfood export**. Off by default. When on, Butler keeps a local log of the shape of each run (site, trigger, which steps, one coarse gap bucket, the week) and response counts. No text, titles, links, teams, repos or exact times. Use **See exactly what is exported**, then **Export to a file** and hand the file over yourself. Turning it off, or Delete everything, deletes the log. The files feed `packages/packs/` (pack v0); see `demos/dogfood/`.
 
 ## Release build
 

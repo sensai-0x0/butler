@@ -1,6 +1,6 @@
 # Pack review: butler.core 2026.12.0
 
-> Example only: built from the synthetic fixtures in `tools/pack/test/fixtures/`, not real dogfood. Delete once the first real draft exists.
+> Example only: built by `demos/dogfood/run-demo.js` from synthetic exports, not real dogfood.
 
 Draft built from 2 contributor export(s). Unsigned. Content hash `c29c1a38a15dcaa06eaf986caeeb2d674f15e9c87054c15cee92c3c66cfaa16b`.
 
@@ -26,12 +26,12 @@ Draft built from 2 contributor export(s). Unsigned. Content hash `c29c1a38a15dca
 ## Checklist before signing (both signers)
 
 - [ ] Every export was produced by the extension and handed over by its owner; none was edited by hand.
-- [ ] `node tools/pack/build-pack.js` rebuilt the same `contentSha256` from the same exports on the second signer's machine.
+- [ ] `node packages/packs/build-pack.js` rebuilt the same `contentSha256` from the same exports on the second signer's machine.
 - [ ] No template uses an action, site or permission the installed client lacks (the verifier checks this; confirm it passed).
 - [ ] Chains marked "one contributor" are habits you are both happy to suggest to every new user.
 - [ ] Accept priors look plausible: no workflow above 0.8 or below 0.2 mean without a reason.
-- [ ] `expires` (2027-01-12T13:05:11Z) and `minClient` (0.1.0) are right.
+- [ ] `expires` (2027-01-14T09:00:00Z) and `minClient` (0.1.0) are right.
 - [ ] `cohort` is stage 0 (internal dogfood). Change it only through the staged rollout (1/10/50/100%).
 - [ ] `revokes` lists any bad earlier version.
-- [ ] Signed with two of the three offline keys (`node tools/pack/sign.js`), and `verify` passes with the pinned public keys.
+- [ ] Signed with two of the three offline keys (`node packages/packs/sign.js`), and `verify` passes with the pinned public keys.
 - [ ] Previous two good packs are kept for rollback.

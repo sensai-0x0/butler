@@ -14,13 +14,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: apps/extension/package-lock.json
       - run: npm ci
-        working-directory: extension
+        working-directory: apps/extension
       - run: npm run lint
       - run: npm test
       - name: Release build strips the test hook
         run: npm run build
+      - name: Dogfood demo (synthetic exports -> signed, verified pack)
+        run: npm run demo:dogfood
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -29,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Playwright and Chromium
-        working-directory: extension
+        working-directory: apps/extension
         run: |
           npm ci
           npm install --no-save playwright@1.63.0
