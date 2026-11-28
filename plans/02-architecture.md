@@ -63,7 +63,7 @@ Because the ranker's probabilities are calibrated, Ï„ is meaningful: a user at Ï
 Every workflow is a small directed acyclic graph, like an n8n workflow, except Butler assembles it from behaviour instead of a user drawing it. Saved workflows, pack templates and on-the-fly chains all compile to the same graph, so one engine previews, runs and undoes them.
 
 - **Nodes** are typed: `trigger`, `source` (the AI answer and its extracted fields), `action` (one plugin call), `summary` (async, off the critical path) and `join` (waits for its inputs).
-- **Edges** are data dependencies only. An edge exists when a node needs another node's output (an issue id, a URL). No edge means the nodes may run at the same time.
+- **Edges** are data dependencies only. An edge exists when a node needs another node's output (an issue id, a URL). No edge means the nodes may run at the same time. For learned workflows, Butler infers edges from **value provenance** on the device: a salted hash of each action's output is matched against later steps' inputs (Technical spec, ADR 0010). Until the evidence shows two steps are independent, they run in order.
 - **Parallel only where it makes sense.** Independent branches run concurrently; dependent steps run in order. A summary branch runs alongside the ordered steps and joins at the end, so it never delays them.
 - **Authorised plugins only.** A node can be placed only if its plugin and scope are already granted on this device; the ranker never proposes an unrunnable graph.
 

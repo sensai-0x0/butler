@@ -15,7 +15,7 @@ Rules for Claude Code agents in this repo. Humans decide, merge, sign packs and 
 
 ## How to work
 - Prefer the more reliable option; keep the 50 ms trigger-to-chip budget; run steps in parallel only when they have no data dependency.
-- Pure logic stays free of DOM and `chrome.*` so it runs in Node tests (`lib/core.js`, `lib/teamlog.js`, `packages/packs/pack.js`).
+- Pure logic stays free of DOM and `chrome.*` so it runs in Node tests (`lib/core.js`, `lib/teamlog.js`, `lib/provenance.js`, `packages/packs/pack.js`).
 - Add or update tests with every change. Run `npm run lint && npm test`; run `npm run e2e` if the extension changed; run `npm run demo:dogfood` if packs or the team export changed.
 - No new runtime dependencies without saying why in the PR. The extension has no build step on purpose.
 - In the PR, state what you did not test (for example, the live chatgpt.com or claude.ai DOM).

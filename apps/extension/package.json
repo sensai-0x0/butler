@@ -5,7 +5,7 @@
   "description": "Butler POC: Chrome MV3 extension",
   "scripts": {
     "lint": "eslint .",
-    "test": "node --test test/core.test.js test/teamlog.test.js test/security.test.js",
+    "test": "node --test test/core.test.js test/teamlog.test.js test/provenance.test.js test/security.test.js",
     "e2e": "node test/e2e.js",
     "build": "node scripts/build-release.js"
   },

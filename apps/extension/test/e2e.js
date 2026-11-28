@@ -229,6 +229,18 @@ async function waitState(page, want, ms) {
   await page.keyboard.press('Alt+KeyZ');
   await sleep(800);
   assert(apiCalls.some((c) => c.method === 'PATCH' && c.body.state === 'closed') && apiCalls.some((c) => /issueArchive/.test(c.body.query || '')), 'undo closed the GitHub issue and archived the Linear issue');
+
+  console.log('Provenance: a later step whose input holds an earlier output');
+  await page.evaluate(() => window.stream(['<p>TypeError: still failing in the parser, tracked in https://linear.app/x/issue/MOB-482.</p><pre><code>x()</code></pre>']));
+  await waitState(page, 'chip');
+  await page.keyboard.press('Tab'); await waitState(page, 'preview');
+  await page.keyboard.press('Tab');
+  p = await waitState(page, 'receipt', 5000);
+  const pst = await sw.evaluate(async () => ({ local: await chrome.storage.local.get(null), session: await chrome.storage.session.get(null) }));
+  const edge = (pst.local.profile.provenance || {})['linear.issue.create>github.issue.create'];
+  assert(edge && edge.linked === 1 && edge.seen === 1, 'GitHub step linked to the Linear issue it quoted: ' + JSON.stringify(pst.local.profile.provenance));
+  assert(!/MOB-482|linear\.app|api-server/.test(JSON.stringify(pst.session.prov)), 'provenance table holds hashes only');
+  assert(!/MOB-482|linear\.app/.test(JSON.stringify(pst.local.profile)), 'profile holds no ids or links');
   await opt.close();
 
   console.log('Team export: export, validate, opt out');
@@ -239,7 +251,7 @@ async function waitState(page, want, ms) {
   assert(exp.ok && !TL.validateExport(exp.data).length, 'export passes the strict validator');
   const ej = JSON.stringify(exp.data);
   assert(!/runId|TypeError|boom|acme|MOB|https?:/.test(ej), 'export holds no run ids, text, repos, teams or links');
-  assert(exp.data.records.length === 1 && exp.data.records[0].outcome === 'undone', 'export has the live run, marked undone (' + exp.data.records.length + ')');
+  assert(exp.data.records.length === 2 && exp.data.records[0].outcome === 'undone', 'export has the live runs, the first marked undone (' + exp.data.records.length + ')');
   await tx.click('#teamPreview');
   assert(/butler\.team-export/.test(await tx.textContent('#teamJson')), '"See exactly what is exported" shows the file');
   await tx.uncheck('#teamExport');

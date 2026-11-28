@@ -64,6 +64,14 @@ interface GraphNode {
 4. Async summary nodes may feed only `join` or final nodes, so they can never block an ordered step.
 5. A pack or library graph may use only action types the installed client already knows.
 
+**Data provenance (decided: before M1, ADR 0010).** Rule 3 needs evidence of data flow, so Butler records it on the device:
+
+- When an action succeeds, its outputs (issue key and URL, `owner/repo#n`, Doc id) are normalised and hashed with the device salt, then kept in a session-only table for 30 minutes (at most 200 entries).
+- When a later step is about to consume input (its slots in a Butler run; in the MVP also a paste or edit that a plugin's `observe` reports), its identifiers are hashed the same way. A match is a **data edge** from the producer to the consumer.
+- The profile keeps only counts per typed node pair, for example `linear.issue.create>gdocs.doc.append: { seen, linked }`. It never keeps values or hashes.
+- A learned (mined or saved) workflow puts an edge between two steps unless the evidence says they are independent: two or more links mean **depends**, and 5 or more runs with a link share under 30% mean **independent**. With less evidence than that, the steps run in order, which is the more reliable option. User chains built from one answer read only the source, so they stay parallel.
+- Shapes for the library keep only the resulting edge (node to node, with its port), never values. Exact matching misses retyped values, so edges can be missed but are rarely invented.
+
 **Scheduling.** Topological order with a ready queue; a node runs when all its inputs resolve. Concurrency: 4 nodes per run, 2 per plugin. The preview shows the graph as ordered steps with parallel branches side by side.
 
 ## Plugin authorisation scopes

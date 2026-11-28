@@ -20,6 +20,7 @@ Editable preview slots and heavy-edit signal,"Title, team, repo, labels, doc; he
 Idempotency keys per action node,Dedupe by key in the worker; no double-create on slow network.,Backlog,1,"R&D,agent-ok",2,M1 First workflow (wk 4-6)
 Demo spacing off by default; show learned spacing,,Backlog,3,"Product,agent-ok",1,M1 First workflow (wk 4-6)
 Per-workflow decayed gap distribution for chip timing,Median and p80; silent when median < 2 s.,Backlog,2,R&D,3,M1 First workflow (wk 4-6)
+Pattern miner builds graphs from provenance edges,"Use lib/provenance.js planDeps: steps run in order unless proven independent (ADR 0010). Eval: edge precision >= 0.95, recall >= 0.7 on labelled dogfood replays. Plugins observe() report consumed values (paste into a Doc).",Backlog,2,R&D,5,M1 First workflow (wk 4-6)
 Prompt-injection guards on slots,"Slots from history/settings only (except title/body), visible target, no auto-run on first use of a target, body cap.",Backlog,1,"R&D,privacy",2,M1 First workflow (wk 4-6)
 "Usability sessions on Tab, Tab, Esc and chaining (8)",,Backlog,2,Product,3,M1 First workflow (wk 4-6)
 "GitHub App (Issues rw, Metadata r, picked repos)",Replace PAT; refresh tokens; revoke on delete.,Backlog,2,"R&D,privacy",5,M2 Workflow graphs (wk 7-9)
