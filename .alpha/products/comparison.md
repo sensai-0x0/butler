@@ -53,6 +53,8 @@ Butler's privacy story works because there is one party and one device. EAssista
 | Event schema (`app`, `surface`, `verb`, `object`) | **Direct reuse** | Add `party` and `commitment_id` |
 | Keyboard command set (run, skip, alternatives, chain, undo) | Reuse | Becomes the exec's approval surface in the daily brief |
 
+**How much is really shared.** Less than the table suggests. Butler's hardest-won code (the 50 ms on-device ranker, site adapters, content-script snapshot) does not transfer, and EAssistant's hardest parts (quarantined LLM extraction, the planner, the cloud runtime) do not exist in Butler. The real shared core is four things: the graph schema and executor, the plugin contract, the trust controller mechanism, and pack signing. Scope the shared ADR to those four and promise no more.
+
 **New for EAssistant:** mail, calendar and docs connectors with webhooks; commitment extractor; rolling planner; generative preparers; delegation and consent service; confidential compute runtime with per-tenant keys; audit log visible to both parties; cost controls for inference per exec.
 
 ## Two learning loops, mapped onto Butler
@@ -93,7 +95,7 @@ The price gap is about 20x ($12 versus $150 to $500) because the anchor differs:
 ## Recommendations
 
 1. **Ship Butler first.** It is specified, scoped to 3 workflows and already on a 32-week plan to first revenue. It is also where the shared engine gets hardened cheaply, on low-stakes, undoable actions.
-2. **Build once, now, at almost no cost:** add `principal`, `actor` and `reversibility` to the plugin manifest; add `signal_target` (outcome or process) to trust-controller events; add `party` to the event schema; generalise the trust controller to a per-action-class autonomy level (Butler uses L1 and L2 only); add `deadline` and `scheduled` to the graph model. Write these as an ADR before M1.
+2. **Build once, now, at almost no cost:** add `principal`, `actor` and `reversibility` to the plugin manifest; add `signal_target` (outcome or process) to trust-controller events; give every Butler action a `reversibility` class now (undoable, compensable, final), because Butler's own undo is weaker than it claims; add `party` to the event schema; generalise the trust controller to a per-action-class autonomy level (Butler uses L1 and L2 only); add `deadline` and `scheduled` to the graph model. Write these as an ADR before M1.
 3. **Validate EAssistant in parallel with interviews only** (10 exec and EA pairs during Butler's P1 and P2), not code. The test: do EAs see it as their tool, and will execs pay $150+ for lead time?
 4. **Start the EAssistant build after Butler's P4 gate** (35% acceptance, 40% week-4 retention). By then the graph engine, plugin contract and trust controller are proven in production.
 5. **Bridge product:** Butler's open "founding team" offer (roadmap open question) is a natural first EAssistant pilot: one exec, one assistant, Butler's engine plus a calendar and email plugin, autonomy capped at L2.

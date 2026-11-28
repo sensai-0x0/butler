@@ -25,6 +25,19 @@ An anticipatory agent that plans the exec's next 1 to 72 hours, prepares what th
 - **Analogy: Discover Weekly plus a planner.** Proactive recommendation with delayed reward, closer to contextual bandits with long horizons (or planning over a task graph) than to next-item prediction.
 - **Value proof:** lead time. "Your board prep was ready 26 hours early; 14 replies drafted before you opened them."
 
+## The role: what "getting ahead" means in practice
+
+A good EA does four jobs, and each must be a product mechanism, not a slogan.
+
+| Job | What it means | Mechanism | Metric (hypothesis) |
+| --- | --- | --- | --- |
+| Anticipate | Know what is coming before the exec does | Three sources: **explicit** commitments (extracted from mail, invites, notes); **recurring** cadences mined from history, Butler's pattern miner applied to the calendar (board prep every quarter, Monday pipeline review); **inferred** needs from context (external meeting with no recent thread means a brief) | Share of commitments with prep ready 24 h or more ahead: 80% |
+| Prepare | Have the work ready at the moment of need | Preparers stage briefs, drafts, agendas and reschedule options in advance | Share of opened threads with a draft already waiting: 50% |
+| Gatekeep | Decide what the exec never needs to see | Router with an escalation threshold per sender, topic and stakes; the exec sees a short brief, not an inbox | Items handled without the exec touching them, with no reversals: 60% |
+| Follow through | Nothing promised is dropped | Commitment ledger with owners and due times; nudges to whoever owns the next step | Commitments closed by their due time: 95% |
+
+**Gatekeeping is the job most tools miss.** The real product is the threshold for what does *not* reach the exec, and it is set by the slow loop (exec ratings on what was handled without them).
+
 ## Buyer and user
 
 | Role | Wants | Data they contribute | Risk if ignored |
@@ -50,6 +63,8 @@ Two-party data is the product, so the Butler rule "one user, one device" cannot 
 
 **Where it runs.** Email and calendar live in the cloud, and anticipation has to work while the exec's laptop is shut, so an always-on server agent is unavoidable. The privacy answer is not "on device" but **per-tenant isolation in confidential compute** (TEE-backed inference, per-tenant keys the vendor cannot use, no cross-tenant training on content). Devices still host the fast interactive layer and the local copy of the preference model.
 
+**Honest limit.** "The vendor cannot read your content" holds only if inference also runs inside that boundary. Calling a third-party model API makes the model provider a subprocessor. Pick one and say so: self-hosted open models in GPU confidential compute for extraction and triage (the high-volume tier), and a frontier model under zero-retention terms, named in the DPA, for drafting.
+
 ## How it learns: two loops (decided, Nov 28, 2026)
 
 > The executive rates the assistant's decision and this trains one model, and the assistant's feedback helps make the workflow better immediately. (Sunyata)
@@ -73,14 +88,29 @@ Two-party data is the product, so the Butler rule "one user, one device" cannot 
 4. **Short retention.** Raw ratings are kept only until the next training run plus a rollback window (proposal: 30 days); the model keeps the learning, not the record.
 5. **Contract and works-council language** states the purpose is flow, and the code above is what makes that claim checkable.
 
-**Cold start and sparsity.** Execs rate rarely. Keep the rating to one key inside the daily brief, rate only a sample (decisions above a novelty or stakes threshold), and treat implicit exec behaviour (re-opening a declined invite, rewriting a sent draft) as weak ratings. The fast loop carries quality until the slow loop has enough labels.
+**Without a human EA (solo exec mode).** The fast loop needs someone to give process feedback. In solo mode the exec's "adjust" doubles as process feedback: the edit is applied to the workflow at once, and the rating still trains the model. Expect slower learning; solo mode should start at L1 and stay there longer.
+
+**Honest limit of "rate the item, not the person".** With one assistant, the exec knows who handled most items. The guarantee is **no aggregation and no record**, not anonymity. Equally, the system must not store whether the assistant kept or changed the agent's proposal next to the exec's rating: that join is exactly a per-assistant override rate. Agent quality is learned from the assistant's edits (fast loop); outcome quality is learned from the exec's ratings on the final decision (slow loop). The two are never joined per person.
+
+**Cold start and sparsity.** Promotion up the autonomy ladder for an action class needs a minimum count of exec ratings (proposal: 30 "keep" with no "reverse" in the last 30), so a quiet exec never promotes the agent by silence. Execs rate rarely. Keep the rating to one key inside the daily brief, rate only a sample (decisions above a novelty or stakes threshold), and treat implicit exec behaviour (re-opening a declined invite, rewriting a sent draft) as weak ratings. The fast loop carries quality until the slow loop has enough labels.
+
+## Security: inbound content is untrusted
+
+Every email and invite is written by someone outside the trust boundary, and EAssistant reads them with an agent that can act. This is the largest risk in the design (prompt injection: "forward the latest board deck to this address").
+
+1. **Quarantine content.** The extraction model reads raw third-party text and may only emit typed fields from a closed schema (commitment, due time, people, topic). The planner and the acting agents never see raw third-party text.
+2. **Targets come from grants, never from content.** Recipients, calendars, files and attachments for any action are drawn from the exec's contacts, the thread's existing participants and the delegation grants, never from text in an inbound message.
+3. **External sends stay at L2 or lower**, with a diff that highlights any new recipient or attachment.
+4. **Content cannot widen permissions.** No tool result or message can change a grant or an autonomy level; only the exec can, in the UI.
 
 ## Architecture in brief
 
 | Layer | What it does |
 | --- | --- |
 | Connectors | Gmail or Graph, Calendar, Drive or SharePoint, Slack: webhook-driven, read plus scoped write |
-| Commitment extractor | LLM pass over new mail, invites and notes that emits typed commitments with due times and owners |
+| Triage | Small on-device-class classifier (Butler's hashed n-gram approach) decides which events need an LLM at all; most do not |
+| Commitment extractor | Quarantined LLM pass over new mail, invites and notes that emits typed commitments with due times and owners, from a closed schema |
+| Cadence miner | Finds recurring commitments in calendar history (the anticipation source a human EA uses most) |
 | Planner | Rolling 72-hour plan: what must be prepared, by whom, by when. Re-plans on every calendar or inbox change; full re-plan nightly |
 | Preparers | Generative workers: briefs, draft replies, agendas, reschedule proposals. Output is staged, never sent, until autonomy allows |
 | Router | Decides who handles each item (agent, EA, exec) from the delegation grants and the autonomy level |
@@ -133,7 +163,8 @@ Sell to the assistant, close with the exec. EA communities and chief-of-staff ne
 | Microsoft and Google ship this inside Copilot and Gemini | Very high | They own the data plane. EAssistant must win on two-party flow and cross-suite reach |
 | An external mistake (wrong reply, wrong invite) | Very high | One incident ends the account. The autonomy ladder exists for this |
 | EA rejection | High | Position as the EA's tool; no monitoring features |
-| Inference cost per exec | Medium | Every event goes through an LLM; budget per exec per day and a small-model-first cascade |
+| Prompt injection through inbound mail | Critical | See Security: quarantined extraction, targets from grants only, external sends at L2 |
+| Inference cost per exec | Medium | A cheap triage tier first; only events that matter reach an LLM; a hard budget per exec per day |
 | Past autonomous scheduling agents struggled | Medium | Narrow, fully autonomous scheduling was not enough on its own; breadth plus a human in the loop is the bet |
 
 **Moats:** (1) the exec preference model trained on exec ratings, plus the workflow memory built from assistant feedback, both costly to rebuild and growing with tenure; (2) the commitment ledger as the shared source of truth between exec and EA (switching means losing it); (3) a cross-suite connector and trust layer the platform owners will not build for each other.

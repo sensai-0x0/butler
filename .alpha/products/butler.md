@@ -35,7 +35,20 @@ The promise is strong and simple: **the server never sees content and never sees
 - **Profile engine:** pack prior (layer 0) blended by shrinkage (κ ≈ 5) with a variable-order Markov model over action tokens (layer 1, 14-day half-life), a ~50-feature online logistic ranker (layer 2) and rules-only slot filling (layer 3, under 20 ms).
 - **Trust controller:** per-user, per-workflow threshold τ (default 0.45, range 0.3 to 0.9) plus adaptive spacing (30 s to 30 min). Undo weighs most (+1.0), accept pulls τ down (−0.6). Profile dominates after about 20 responses.
 - **Workflow graph:** DAG of trigger, source, action, summary and join nodes. Parallel only where independent; ordered steps run in order with an async summary alongside.
-- **Plugins:** four-part contract (`observe`, `act`, `health`, `manifest`). AI sites read-only; all writes through official APIs with idempotency keys and inverses for undo.
+- **Plugins:** four-part contract (`observe`, `act`, `health`, `manifest`). AI sites read-only; all writes through official APIs with idempotency keys and inverses for undo. A graph may only contain plugins and scopes already granted on this device.
+
+## Core concepts, and where the design is thin
+
+| Concept | How the design delivers it | Gap (see [design-review.md](design-review.md)) |
+| --- | --- | --- |
+| Workflows built on the fly from behaviour (n8n-style) | User chains (Shift+Tab) compile to graphs; the pattern miner offers a sequence repeated 3+ times in 7 days on 2+ days as a saved workflow | Mined sequences are linear token n-grams. Nothing observes **which output fed which input**, so mined graphs have no real dependency edges and cannot be parallelised. Fix: on-device value provenance (B1) |
+| Authorised plugins only | Graph validation rejects any node whose plugin or scope is not granted; packs cannot add actions or permissions | Sound |
+| Shared shapes matched to activity | Shapes (no content, no ids, coarse timing) ship at 20+ distinct contributors; matching runs on the device | The 20-contributor floor counts rotating random tokens, so one device can pose as 20. Fix: rate-limited anonymous tokens (B2) |
+| Adaptive trust | Per-workflow τ and spacing moved by responses; undo weighs most | τ is only meaningful if probabilities are calibrated, and ~20 responses do not calibrate an online logistic model. Fix: per-workflow calibration with the pack prior (B4) |
+| Timing | On device, a decayed gap distribution (median, p80) per workflow and step decides when the chip shows, when to offer the next chained step, and when to stay silent (median gap under 2 s). Shared shapes carry 4 buckets | Sound; on-time share (target 70%) is the right metric |
+| Keyboard first, voice second | One command set (run, skip, alternatives, chain, undo) for keys, voice and click; push-to-talk keyword spotting on the device, never the browser's cloud speech | Tab collides with indent in Linear and Docs editors while a chip is showing. Fix: accept key changes inside editable fields (B6) |
+| Parallel only when independent | Edges are data dependencies only; summaries run async and join at the end; per-node timeouts and idempotency keys | Undo is overstated: closing a GitHub issue does not recall notifications, and deleting a Doc range breaks if the doc changed. Fix: a reversibility class per action (B3) |
+
 
 ## Latency
 
@@ -43,7 +56,7 @@ The promise is strong and simple: **the server never sees content and never sees
 
 ## Trust and autonomy
 
-One level: **suggest, preview, act on explicit accept.** No autonomous actions in the MVP. Express run (single Tab) unlocks after 20 clean runs, which is the only step up the autonomy ladder Butler takes.
+One level: **suggest, preview, act on explicit accept.** No autonomous actions in the MVP. Express run (single Tab) unlocks after 20 clean runs, which is the only step up the autonomy ladder Butler takes. Express run should never apply to an action whose reversibility class is `final` (for example, an issue in a public repo, where watchers are notified at once).
 
 ## Go-to-market
 
