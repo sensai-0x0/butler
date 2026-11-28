@@ -6,7 +6,7 @@ Two founders and their Claude Code agents work in this repo. Humans decide, merg
 
 | Tool | Holds |
 | --- | --- |
-| This repo | Code, specs (`docs/`), decisions (`docs/decisions/`), pack drafts |
+| This repo | Code, plans (`plans/`), decisions (`docs/decisions/`) |
 | Linear (team "Butler", key `BUT`) | All work: issues, cycles that follow the roadmap milestones |
 | Google Drive | Research, interviews, pricing, decks, exports. The repo links to Drive for evidence, never the other way round |
 
@@ -44,14 +44,15 @@ Add an ADR in `docs/decisions/` (copy `0000-template.md`) for any choice that wo
 
 ## Dogfooding
 
-Both founders run the extension with **Team dogfood export** on (Settings). See `tools/pack/README.md` for turning exports into the first workflow pack.
+Both founders run the extension with **Team dogfood export** on (Settings). See `demos/dogfood/README.md` for turning exports into the first workflow pack.
 
 ## Local commands
 
 ```sh
-npm --prefix extension ci
+npm --prefix apps/extension ci
 npm run lint
 npm test          # extension unit tests + pack builder tests
 npm run e2e       # headless Chromium, fake sites, mocked APIs
-npm run build     # release build in extension/dist/, test hook stripped
+npm run demo:dogfood
+npm run build     # release build in apps/extension/dist/, test hook stripped
 ```

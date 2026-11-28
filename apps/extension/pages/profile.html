@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Butler profile</title><link rel="stylesheet" href="common.css"></head>
+<body><main>
+  <nav class="top"><a href="options.html">Settings</a><a href="profile.html">Your profile</a></nav>
+  <h1>Your Butler profile</h1>
+  <p class="lead">Everything Butler has learned, stored only in this browser. No text from your chats is stored, only typed events.</p>
+
+  <section>
+    <h2>Your workflows</h2>
+    <div class="scroll"><table id="wf"><thead><tr><th>Workflow</th><th>Responses</th><th>Accepted</th><th>Undos</th><th>How bold</th><th>Spacing</th><th>State</th><th></th></tr></thead><tbody></tbody></table></div>
+    <p class="help">"How bold" is the threshold τ (0.30 bold to 0.90 very quiet). Accept moves it 0.03 bolder; ignore +0.01, dismiss +0.02, undo +0.05. Your own history dominates after about 20 responses.</p>
+  </section>
+
+  <section>
+    <h2>Timing <span class="pill">exact, device only</span></h2>
+    <div id="timing"></div>
+  </section>
+
+  <section>
+    <h2>Recent events</h2>
+    <div class="scroll"><table id="events"><thead><tr><th>When</th><th>Site</th><th>Event</th><th>Workflow</th><th>Input</th><th>Intent</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Recent runs <span class="pill">undo log, 7 days</span></h2>
+    <div class="scroll"><table id="runs"><thead><tr><th>When</th><th>Steps</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Data</h2>
+    <p id="size" class="help"></p>
+    <div class="row" style="margin-top:8px">
+      <button id="export">Export to a file</button>
+      <button id="delete" class="danger">Delete everything</button>
+      <label class="check" style="margin:0"><input type="checkbox" id="alsoTokens"> <span>also remove tokens and settings</span></label>
+    </div>
+    <ul class="promises help">
+      <li>Butler reads only ChatGPT and Claude, and only answers.</li>
+      <li>Text is never stored. Actions you run go only to Linear, GitHub or Google.</li>
+      <li>Nothing else leaves the device. This POC has no telemetry and no Butler server. The opt-in team export in Settings is a file you save yourself.</li>
+    </ul>
+  </section>
+</main><script src="../lib/core.js"></script><script src="profile.js"></script></body>
+</html>

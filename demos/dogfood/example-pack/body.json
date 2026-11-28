@@ -1,0 +1,145 @@
+{
+  "pack": "butler.core",
+  "version": "2026.12.0",
+  "templates": [
+    {
+      "id": "W1",
+      "version": 1,
+      "origin": "pack",
+      "trigger": {
+        "app": "*",
+        "surface": "chat.answer",
+        "verb": "finish"
+      },
+      "nodes": [
+        {
+          "id": "n0",
+          "kind": "source",
+          "inputs": {},
+          "timeoutMs": 0,
+          "undo": "none"
+        },
+        {
+          "id": "n1",
+          "kind": "action",
+          "plugin": "linear",
+          "action": "issue.create",
+          "inputs": {
+            "answer": "n0.answer"
+          },
+          "mode": "sync",
+          "timeoutMs": 10000,
+          "undo": "archive"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n0",
+          "to": "n1",
+          "port": "answer",
+          "gap": "<10s"
+        }
+      ]
+    },
+    {
+      "id": "W2",
+      "version": 1,
+      "origin": "pack",
+      "trigger": {
+        "app": "*",
+        "surface": "chat.answer",
+        "verb": "finish"
+      },
+      "nodes": [
+        {
+          "id": "n0",
+          "kind": "source",
+          "inputs": {},
+          "timeoutMs": 0,
+          "undo": "none"
+        },
+        {
+          "id": "n1",
+          "kind": "action",
+          "plugin": "github",
+          "action": "issue.create",
+          "inputs": {
+            "answer": "n0.answer"
+          },
+          "mode": "sync",
+          "timeoutMs": 10000,
+          "undo": "close"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n0",
+          "to": "n1",
+          "port": "answer",
+          "gap": "<10s"
+        }
+      ]
+    },
+    {
+      "id": "W3",
+      "version": 1,
+      "origin": "pack",
+      "trigger": {
+        "app": "*",
+        "surface": "chat.answer",
+        "verb": "finish"
+      },
+      "nodes": [
+        {
+          "id": "n0",
+          "kind": "source",
+          "inputs": {},
+          "timeoutMs": 0,
+          "undo": "none"
+        },
+        {
+          "id": "n1",
+          "kind": "action",
+          "plugin": "gdocs",
+          "action": "doc.append",
+          "inputs": {
+            "answer": "n0.answer"
+          },
+          "mode": "sync",
+          "timeoutMs": 10000,
+          "undo": "deleteRange"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n0",
+          "to": "n1",
+          "port": "answer",
+          "gap": "1-10m"
+        }
+      ]
+    }
+  ],
+  "priors": {
+    "acceptBeta": {
+      "W1": {
+        "alpha": 18.037,
+        "beta": 3.963
+      },
+      "W2": {
+        "alpha": 17.296,
+        "beta": 4.704
+      },
+      "W3": {
+        "alpha": 14,
+        "beta": 4
+      }
+    }
+  },
+  "provenance": {
+    "kind": "hand-written v0 from team dogfood",
+    "contributors": 2,
+    "runs": 45,
+    "contributorRuleExempt": true
+  }
+}

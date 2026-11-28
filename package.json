@@ -1,0 +1,14 @@
+{
+  "name": "butler",
+  "private": true,
+  "description": "Butler: on-device workflow prediction. Monorepo root scripts.",
+  "scripts": {
+    "test": "npm --prefix apps/extension test && npm --prefix packages/packs test",
+    "lint": "npm --prefix apps/extension run lint",
+    "e2e": "npm --prefix apps/extension run e2e",
+    "build": "npm --prefix apps/extension run build",
+    "pack:build": "node packages/packs/build-pack.js",
+    "pack:sign": "node packages/packs/sign.js",
+    "demo:dogfood": "node demos/dogfood/run-demo.js"
+  }
+}

@@ -4,9 +4,9 @@ dist/
 *.pem
 *.key
 # Real team exports stay out of git: pass them to the builder from a local folder.
-exports/
+/exports/
+packs-out/
 *.export.json
-!tools/pack/test/fixtures/*.export.json
 .env
 .env.*
 .DS_Store
