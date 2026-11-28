@@ -7,7 +7,6 @@ dist/
 /exports/
 packs-out/
 *.export.json
-!demos/dogfood/exports/*.export.json
 .env
 .env.*
 .DS_Store

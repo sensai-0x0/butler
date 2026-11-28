@@ -1,12 +1,11 @@
 /* Butler service worker: single writer for the profile, action runner and undo log.
  * The ranker runs in the content script; this worker handles only writes and actions. */
-importScripts('lib/core.js', 'lib/extract.js', 'lib/secrets.js', 'lib/teamlog.js', 'lib/provenance.js', 'plugins/plugins.js');
+importScripts('lib/core.js', 'lib/extract.js', 'lib/secrets.js', 'lib/teamlog.js', 'plugins/plugins.js');
 
 const C = globalThis.ButlerCore;
 const P = globalThis.ButlerPlugins;
 const S = globalThis.ButlerSecrets;
 const TL = globalThis.ButlerTeamLog;
-const PV = globalThis.ButlerProvenance;
 
 const DEFAULT_SETTINGS = {
   dryRun: true,
@@ -79,19 +78,11 @@ async function run(msg, tabId) {
   // Chained steps all read the same source, so they have no data dependency: they run in parallel.
   const nodes = msg.steps.map((s, i) => ({ id: 's' + i, wf: s.wf, plugin: C.WORKFLOWS[s.wf].plugin, slots: s.slots, deps: s.deps || [] }));
   const send = (id, r) => { if (tabId != null) chrome.tabs.sendMessage(tabId, { type: 'runUpdate', runId, id, r: strip(r) }).catch(() => {}); };
-  // Provenance matching reads only outputs of earlier runs, so it runs alongside the
-  // actions instead of in front of them: it adds no latency to the run.
-  const [consumed, results] = await Promise.all([
-    provConsume(nodes, Date.now()).catch(() => []),
-    C.runGraph(nodes, (n) => P[n.plugin].act(n.slots, ctx), { maxConcurrent: 4, perPlugin: 2, onUpdate: send })
-  ]);
+  const results = await C.runGraph(nodes, (n) => P[n.plugin].act(n.slots, ctx), { maxConcurrent: 4, perPlugin: 2, onUpdate: send });
 
   const steps = nodes.map((n) => ({ id: n.id, wf: n.wf, status: results[n.id].status, error: results[n.id].error, value: results[n.id].value }));
   await serial(async () => {
     const st = await load();
-    let prov = st.profile.provenance || {};
-    for (const c of consumed) prov = PV.observe(prov, c.consumer, c.matches);
-    st.profile.provenance = prov;
     for (const s of steps) {
       if (s.value && s.value.saveDoc) Object.assign(st.settings, { gdocsDocId: s.value.saveDoc.id, gdocsDocName: s.value.saveDoc.name });
     }
@@ -99,35 +90,9 @@ async function run(msg, tabId) {
     const rec = { runId, ts: Date.now(), site: msg.site, dryRun: ctx.dryRun, steps: steps.map((s) => ({ id: s.id, wf: s.wf, status: s.status, error: s.error, label: s.value && s.value.label, url: s.value && s.value.url, handle: s.value && s.value.handle })) };
     await chrome.storage.local.set({ runs: st.runs.concat([rec]).slice(-50), settings: st.settings, profile: st.profile });
   });
-  await provRecord(steps, Date.now());
   // Exact gap is converted to a coarse bucket inside addRun and never stored.
   await teamUpdate((log, now) => TL.addRun(log, { runId, site: msg.site, trigger: msg.trigger, gapMs: msg.gapMs, steps: steps.map((s) => s.wf), statuses: steps.map((s) => s.status) }, now));
   return { runId, results: steps.map((s) => ({ id: s.id, wf: s.wf, status: s.status, error: s.error, label: s.value && s.value.label, url: s.value && s.value.url })) };
-}
-
-// ---------- value provenance (ADR 0010): which step's output feeds a later step ----------
-async function provSalt() {
-  const d = await chrome.storage.local.get('provSalt');
-  if (d.provSalt) return d.provSalt;
-  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  await chrome.storage.local.set({ provSalt: salt });
-  return salt;
-}
-const nodeKey = (wf) => C.WORKFLOWS[wf].plugin + '.' + C.WORKFLOWS[wf].action;
-
-/** Before the run: does any step's input hold an earlier step's output? Counts only. */
-async function provConsume(nodes, now) {
-  const salt = await provSalt();
-  const table = (await chrome.storage.session.get('prov')).prov || PV.emptyTable();
-  return nodes.map((n) => ({ consumer: nodeKey(n.wf), matches: PV.consume(table, nodeKey(n.wf), [n.slots && n.slots.title, n.slots && n.slots.body], salt, now) }));
-}
-
-/** After the run: remember hashed outputs of the steps that succeeded (session storage, 30 min). */
-async function provRecord(steps, now) {
-  const salt = await provSalt();
-  let table = (await chrome.storage.session.get('prov')).prov || PV.emptyTable();
-  for (const s of steps) if (s.status === 'ok') table = PV.record(table, nodeKey(s.wf), PV.outputsOf(s.value), salt, now);
-  await chrome.storage.session.set({ prov: table });
 }
 
 function strip(r) { return r && r.value ? { status: r.status, label: r.value.label, url: r.value.url } : r; }
@@ -274,8 +239,7 @@ const handlers = {
   async deleteAll(m) {
     return serial(async () => {
       const { settings } = await load();
-      await chrome.storage.local.remove(['profile', 'events', 'runs', 'teamLog', 'provSalt']);
-      await chrome.storage.session.remove('prov');
+      await chrome.storage.local.remove(['profile', 'events', 'runs', 'teamLog']);
       const keep = m.tokens ? Object.assign({}, DEFAULT_SETTINGS) : Object.assign({}, settings, { gdocsDocId: '', gdocsDocName: '', teamExport: false });
       if (m.tokens) { await S.wipe(); await chrome.storage.session.clear(); }
       await chrome.storage.local.set({ profile: C.defaultProfile(), settings: keep });

@@ -2,18 +2,15 @@
 
 > Example only: built by `demos/dogfood/run-demo.js` from synthetic exports, not real dogfood.
 
-Draft built from 2 contributor export(s). Unsigned. Content hash `c29c1a38a15dcaa06eaf986caeeb2d674f15e9c87054c15cee92c3c66cfaa16b`.
+Draft built from 2 contributor export(s). Unsigned. Content hash `0defe944d8e9f8d1988e90af4de84aa06d7d1aeb890eb8216037fbb33ff0a996`.
 
-## Shapes
+## Core workflows (single-step runs)
 
-| Shape | Runs | Contributors | Undo | Fail | Trigger | Gap | Decision |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| github.issue.create | 14 | 1 | 7% | 0% | finish | <10s | core template (timing) |
-| linear.issue.create | 12 | 1 | 0% | 0% | finish | <10s | core template (timing) |
-| gdocs.doc.append | 6 | 1 | 0% | 0% | finish | 1-10m | core template (timing) |
-| github.issue.create + linear.issue.create | 6 | 1 | 0% | 0% | finish | <10s | ships as C1 ⚠ one contributor |
-| gdocs.doc.append + linear.issue.create | 5 | 1 | 0% | 0% | copy | 10-60s | ships as C2 ⚠ one contributor |
-| gdocs.doc.append + github.issue.create | 2 | 1 | 50% | 0% | select | 1-10m | held: fewer than 3 runs, undo rate 50% |
+| Workflow | Runs | Contributors | Undo | Fail | Trigger | Gap |
+| --- | --- | --- | --- | --- | --- | --- |
+| W1 Answer to Linear issue | 12 | 1 | 0% | 0% | finish | <10s |
+| W2 Answer to GitHub issue | 14 | 1 | 7% | 0% | finish | <10s |
+| W3 Chat to Google Doc | 6 | 1 | 0% | 0% | finish | 1-10m |
 
 ## Accept priors (capped at 20 pseudo-counts)
 
@@ -28,10 +25,6 @@ Draft built from 2 contributor export(s). Unsigned. Content hash `c29c1a38a15dca
 - [ ] Every export was produced by the extension and handed over by its owner; none was edited by hand.
 - [ ] `node packages/packs/build-pack.js` rebuilt the same `contentSha256` from the same exports on the second signer's machine.
 - [ ] No template uses an action, site or permission the installed client lacks (the verifier checks this; confirm it passed).
-- [ ] Chains marked "one contributor" are habits you are both happy to suggest to every new user.
 - [ ] Accept priors look plausible: no workflow above 0.8 or below 0.2 mean without a reason.
 - [ ] `expires` (2027-01-14T09:00:00Z) and `minClient` (0.1.0) are right.
-- [ ] `cohort` is stage 0 (internal dogfood). Change it only through the staged rollout (1/10/50/100%).
-- [ ] `revokes` lists any bad earlier version.
 - [ ] Signed with two of the three offline keys (`node packages/packs/sign.js`), and `verify` passes with the pinned public keys.
-- [ ] Previous two good packs are kept for rollback.

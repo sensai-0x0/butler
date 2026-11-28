@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Dogfood demo, end to end, on synthetic data:
- *   1. generate two founders' team exports (through the extension's own teamlog.js)
+ *   1. generate two founders' team exports in memory (through the extension's own teamlog.js)
  *   2. build an unsigned draft pack plus its review checklist into example-pack/
  *   3. sign it in memory with throwaway 2-of-3 keys and run the device-side verifier
  * Nothing here touches real exports or real keys; the written pack stays unsigned. */
@@ -12,9 +12,7 @@ const { fixtures, T0 } = require('../../packages/packs/test/fixtures.js');
 
 const HERE = __dirname;
 const exps = fixtures();
-fs.mkdirSync(path.join(HERE, 'exports'), { recursive: true });
-for (const k of Object.keys(exps)) fs.writeFileSync(path.join(HERE, 'exports', k + '.export.json'), JSON.stringify(exps[k], null, 2) + '\n');
-console.log('1. synthetic exports: ' + Object.keys(exps).map((k) => k + ' (' + exps[k].records.length + ' runs)').join(', '));
+console.log('1. synthetic exports (in memory): ' + Object.keys(exps).map((k) => k + ' (' + exps[k].records.length + ' runs)').join(', '));
 
 const now = T0 + 7 * 864e5; // fixed, so the example pack is reproducible
 const res = P.build(Object.values(exps), { version: '2026.12.0', now });
@@ -31,6 +29,6 @@ const pinned = Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, v.pub
 let m = P.sign(res.manifest, keys.k1.privateKeyPem, 'k1');
 m = P.sign(m, keys.k3.privateKeyPem, 'k3');
 const ok = P.verify(m, res.body, { pinned, now, clientVersion: '0.1.0' });
-const tampered = P.verify(Object.assign({}, m, { cohort: { stage: 3, percent: 100 } }), res.body, { pinned, now });
-console.log('3. signed 2 of 3 (throwaway keys): verify ' + (ok.ok ? 'ok' : 'FAILED ' + ok.errors) + '; tampered cohort: ' + (tampered.ok ? 'ACCEPTED (bug)' : 'rejected'));
+const tampered = P.verify(Object.assign({}, m, { expires: '2099-01-01T00:00:00Z' }), res.body, { pinned, now });
+console.log('3. signed 2 of 3 (throwaway keys): verify ' + (ok.ok ? 'ok' : 'FAILED ' + ok.errors) + '; tampered expiry: ' + (tampered.ok ? 'ACCEPTED (bug)' : 'rejected'));
 if (!ok.ok || tampered.ok) process.exit(1);

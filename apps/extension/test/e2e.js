@@ -230,16 +230,13 @@ async function waitState(page, want, ms) {
   await sleep(800);
   assert(apiCalls.some((c) => c.method === 'PATCH' && c.body.state === 'closed') && apiCalls.some((c) => /issueArchive/.test(c.body.query || '')), 'undo closed the GitHub issue and archived the Linear issue');
 
-  console.log('Provenance: a later step whose input holds an earlier output');
+  console.log('Second run: the profile keeps no ids or links');
   await page.evaluate(() => window.stream(['<p>TypeError: still failing in the parser, tracked in https://linear.app/x/issue/MOB-482.</p><pre><code>x()</code></pre>']));
   await waitState(page, 'chip');
   await page.keyboard.press('Tab'); await waitState(page, 'preview');
   await page.keyboard.press('Tab');
   p = await waitState(page, 'receipt', 5000);
-  const pst = await sw.evaluate(async () => ({ local: await chrome.storage.local.get(null), session: await chrome.storage.session.get(null) }));
-  const edge = (pst.local.profile.provenance || {})['linear.issue.create>github.issue.create'];
-  assert(edge && edge.linked === 1 && edge.seen === 1, 'GitHub step linked to the Linear issue it quoted: ' + JSON.stringify(pst.local.profile.provenance));
-  assert(!/MOB-482|linear\.app|api-server/.test(JSON.stringify(pst.session.prov)), 'provenance table holds hashes only');
+  const pst = await sw.evaluate(async () => ({ local: await chrome.storage.local.get(null) }));
   assert(!/MOB-482|linear\.app/.test(JSON.stringify(pst.local.profile)), 'profile holds no ids or links');
   await opt.close();
 

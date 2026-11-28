@@ -20,7 +20,7 @@ npm run pack:build -- --version 2026.12.0 --out packs-out/2026.12.0 exports/*.js
 
 Writes `manifest.json` (unsigned), `body.json` and `REVIEW.md`. To see the whole loop on synthetic data, run `npm run demo:dogfood` (see `demos/dogfood/`).
 
-Rules: W1–W3 always ship, with trigger and timing from the dogfood. A chain ships only with 3+ runs, undo rate ≤ 20%, fail rate ≤ 50% (`--min-runs`, `--max-undo-rate`). Accept priors are capped at 20 pseudo-counts. The 20-contributor minimum does not apply to pack v0, but single-contributor chains are flagged.
+Rules: exactly W1–W3 ship, with trigger and timing from their single-step dogfood runs. Accept priors are capped at 20 pseudo-counts. Chains are composed by the user on the keyboard and are not mined into templates; the 20-contributor minimum does not apply to pack v0 (ADR 0011).
 
 ## 3. Review and sign (both signers)
 
@@ -32,6 +32,6 @@ node packages/packs/sign.js sign k1 ~/butler-keys/k1.key.pem packs-out/2026.12.0
 node packages/packs/sign.js verify packs-out/2026.12.0 k1=k1.pub.pem k2=k2.pub.pem k3=k3.pub.pem
 ```
 
-`verify` runs the device checks 1–5 from the spec (2 valid pinned signatures, content hash, no downgrade or replay, revocation, expiry, `minClient`, known action types only). Check 6 (rollout bucket) stays on the device.
+`verify` runs the device checks: 2 valid pinned signatures, content hash, no downgrade or replay, expiry, `minClient`, known action types only. Staged rollout (cohort) and revocation lists are deferred to M3 (ADR 0011); until then a bad pack is replaced by signing a newer version.
 
 Not built yet: the client-side pack loader. The extension still uses the built-in pack in `apps/extension/lib/core.js` (Linear issue BUT "Signed pack loader in the extension").

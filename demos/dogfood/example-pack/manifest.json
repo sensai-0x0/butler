@@ -3,18 +3,11 @@
   "version": "2026.12.0",
   "minClient": "0.1.0",
   "expires": "2027-01-14T09:00:00Z",
-  "cohort": {
-    "stage": 0,
-    "percent": 100
-  },
-  "contentSha256": "c29c1a38a15dcaa06eaf986caeeb2d674f15e9c87054c15cee92c3c66cfaa16b",
+  "contentSha256": "0defe944d8e9f8d1988e90af4de84aa06d7d1aeb890eb8216037fbb33ff0a996",
   "templates": [
     "W1",
     "W2",
-    "W3",
-    "C1",
-    "C2"
+    "W3"
   ],
-  "revokes": [],
   "signatures": []
 }

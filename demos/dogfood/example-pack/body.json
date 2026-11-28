@@ -118,120 +118,6 @@
           "gap": "1-10m"
         }
       ]
-    },
-    {
-      "id": "C1",
-      "version": 1,
-      "origin": "pack",
-      "trigger": {
-        "app": "*",
-        "surface": "chat.answer",
-        "verb": "finish"
-      },
-      "nodes": [
-        {
-          "id": "n0",
-          "kind": "source",
-          "inputs": {},
-          "timeoutMs": 0,
-          "undo": "none"
-        },
-        {
-          "id": "n1",
-          "kind": "action",
-          "plugin": "github",
-          "action": "issue.create",
-          "inputs": {
-            "answer": "n0.answer"
-          },
-          "mode": "sync",
-          "timeoutMs": 10000,
-          "undo": "close"
-        },
-        {
-          "id": "n2",
-          "kind": "action",
-          "plugin": "linear",
-          "action": "issue.create",
-          "inputs": {
-            "answer": "n0.answer"
-          },
-          "mode": "sync",
-          "timeoutMs": 10000,
-          "undo": "archive"
-        }
-      ],
-      "edges": [
-        {
-          "from": "n0",
-          "to": "n1",
-          "port": "answer",
-          "gap": "<10s"
-        },
-        {
-          "from": "n0",
-          "to": "n2",
-          "port": "answer",
-          "gap": "<10s"
-        }
-      ]
-    },
-    {
-      "id": "C2",
-      "version": 1,
-      "origin": "pack",
-      "trigger": {
-        "app": "*",
-        "surface": "chat.answer",
-        "verb": "copy"
-      },
-      "nodes": [
-        {
-          "id": "n0",
-          "kind": "source",
-          "inputs": {},
-          "timeoutMs": 0,
-          "undo": "none"
-        },
-        {
-          "id": "n1",
-          "kind": "action",
-          "plugin": "gdocs",
-          "action": "doc.append",
-          "inputs": {
-            "answer": "n0.answer"
-          },
-          "mode": "sync",
-          "timeoutMs": 10000,
-          "undo": "deleteRange"
-        },
-        {
-          "id": "n2",
-          "kind": "action",
-          "plugin": "linear",
-          "action": "issue.create",
-          "inputs": {
-            "answer": "n0.answer"
-          },
-          "mode": "sync",
-          "timeoutMs": 10000,
-          "undo": "archive"
-        }
-      ],
-      "edges": [
-        {
-          "from": "n0",
-          "to": "n1",
-          "port": "answer",
-          "gap": "10-60s"
-        },
-        {
-          "from": "n0",
-          "to": "n2",
-          "port": "answer",
-          "gap": "10-60s"
-        }
-      ]
     }
   ],
   "priors": {
@@ -247,18 +133,6 @@
       "W3": {
         "alpha": 14,
         "beta": 4
-      }
-    },
-    "transition": {
-      "github.issue.create": {
-        "linear.issue.create": 0.273
-      },
-      "linear.issue.create": {
-        "github.issue.create": 0.261,
-        "gdocs.doc.append": 0.217
-      },
-      "gdocs.doc.append": {
-        "linear.issue.create": 0.385
       }
     }
   },

@@ -12,8 +12,6 @@ function args(argv) {
     const a = argv[i];
     if (a === '--version') o.version = argv[++i];
     else if (a === '--out') o.out = argv[++i];
-    else if (a === '--min-runs') o.minRuns = +argv[++i];
-    else if (a === '--max-undo-rate') o.maxUndoRate = +argv[++i];
     else if (a.startsWith('--')) throw new Error('unknown option ' + a);
     else o.files.push(a);
   }
@@ -24,10 +22,7 @@ function args(argv) {
 try {
   const o = args(process.argv.slice(2));
   const exps = o.files.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
-  const opts = { version: o.version };
-  if (o.minRuns != null) opts.minRuns = o.minRuns;
-  if (o.maxUndoRate != null) opts.maxUndoRate = o.maxUndoRate;
-  const res = P.build(exps, opts);
+  const res = P.build(exps, { version: o.version });
   fs.mkdirSync(o.out, { recursive: true });
   fs.writeFileSync(path.join(o.out, 'manifest.json'), JSON.stringify(res.manifest, null, 2) + '\n');
   fs.writeFileSync(path.join(o.out, 'body.json'), JSON.stringify(res.body, null, 2) + '\n');

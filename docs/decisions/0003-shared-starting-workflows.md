@@ -1,6 +1,6 @@
 # 0003. Cold start from shared workflows, adapted on the device
 
-- Status: accepted
+- Status: accepted; staged rollout and `revokes` deferred to M3 by 0011
 - Date: 2026-11-28
 
 ## Decision

@@ -16,16 +16,12 @@ test('fixtures are valid team exports with no free text', () => {
   }
 });
 
-test('build: core templates always ship, good chains ship, a high-undo chain is held', () => {
-  const { manifest, body, report } = build();
-  assert.deepEqual(manifest.templates.slice(0, 3), ['W1', 'W2', 'W3']);
-  const chains = body.templates.filter((t) => t.id.startsWith('C'));
-  const acts = (t) => t.nodes.filter((n) => n.kind === 'action').map((n) => n.plugin).sort().join('+');
-  assert.deepEqual(chains.map(acts), ['github+linear', 'gdocs+linear']);
-  const held = report.rows.find((r) => r.acts.join() === 'gdocs.doc.append,github.issue.create');
-  assert.equal(held.include, false);
-  assert.match(held.reasons.join(), /fewer than 3 runs/);
-  assert.match(held.reasons.join(), /undo rate 50%/);
+test('build: exactly the three core templates ship; chains are not mined (ADR 0011)', () => {
+  const { manifest, body } = build();
+  assert.deepEqual(manifest.templates, ['W1', 'W2', 'W3']);
+  for (const t of body.templates) assert.equal(t.nodes.filter((n) => n.kind === 'action').length, 1);
+  assert.deepEqual(Object.keys(body.priors), ['acceptBeta']);
+  assert.ok(!('cohort' in manifest) && !('revokes' in manifest), 'no staged-rollout or revocation fields');
 });
 
 test('build: timing comes from the coarse buckets, trigger from the modal verb', () => {
@@ -34,9 +30,6 @@ test('build: timing comes from the coarse buckets, trigger from the modal verb',
   assert.equal(byId.W1.edges[0].gap, '<10s');
   assert.equal(byId.W3.edges[0].gap, '1-10m');
   assert.equal(byId.W3.trigger.verb, 'finish');
-  const docChain = body.templates.find((t) => t.id.startsWith('C') && t.nodes.some((n) => n.plugin === 'gdocs'));
-  assert.equal(docChain.trigger.verb, 'copy');
-  assert.equal(docChain.edges[0].gap, '10-60s');
   for (const t of body.templates) for (const e of t.edges) assert.ok(TL.BUCKETS.includes(e.gap));
 });
 
@@ -45,14 +38,6 @@ test('build: accept priors are capped so dogfood never dominates a new user', ()
   for (const b of Object.values(body.priors.acceptBeta)) assert.ok(b.alpha + b.beta <= 22 + 1e-9, JSON.stringify(b));
   const w1 = body.priors.acceptBeta.W1;
   assert.ok(w1.alpha / (w1.alpha + w1.beta) > 0.6);
-});
-
-test('build: transition prior uses every run that contained the first step', () => {
-  const { body } = build();
-  const t = body.priors.transition['github.issue.create'];
-  // github runs: 14 single + 6 with linear + 2 with docs = 22; chain with linear = 6.
-  assert.equal(t['linear.issue.create'], +(6 / 22).toFixed(3));
-  assert.ok(!('gdocs.doc.append' in t), 'held chain adds no transition');
 });
 
 test('build: deterministic hash, and the hash covers the body', () => {
@@ -104,15 +89,14 @@ test('verify: 2 of 3 signatures pass; one, or a duplicate kid, does not', () => 
   assert.throws(() => P.sign(m, k[0].privateKeyPem, 'k1'), /already signed/);
 });
 
-test('verify: tampered manifest or body, downgrade, replay, revocation, expiry, minClient', () => {
+test('verify: tampered manifest or body, downgrade, replay, expiry, minClient', () => {
   const { m, body, pinned } = signedPack();
   const ctx = { pinned, now: NOW };
-  assert.match(P.verify(Object.assign({}, m, { cohort: { stage: 3, percent: 100 } }), body, ctx).errors.join(), /signatures/);
+  assert.match(P.verify(Object.assign({}, m, { expires: '2099-01-01T00:00:00Z' }), body, ctx).errors.join(), /signatures/);
   const b2 = JSON.parse(JSON.stringify(body)); b2.priors.acceptBeta.W1.alpha = 99;
   assert.match(P.verify(m, b2, ctx).errors.join(), /contentSha256/);
   assert.match(P.verify(m, body, Object.assign({ installed: { version: '2026.12.0' } }, ctx)).errors.join(), /not newer/);
   assert.match(P.verify(m, body, Object.assign({ installed: { version: '2026.12.1' } }, ctx)).errors.join(), /not newer/);
-  assert.match(P.verify(m, body, Object.assign({ installed: { version: '2026.11.9', revoked: ['2026.12.0'] } }, ctx)).errors.join(), /revoked/);
   assert.match(P.verify(m, body, { pinned, now: NOW + 60 * 864e5 }).errors.join(), /expired/);
   assert.match(P.verify(m, body, Object.assign({ clientVersion: '0.0.9' }, ctx)).errors.join(), /minClient/);
   assert.equal(P.verify(m, body, Object.assign({ installed: { version: '2026.11.9' }, clientVersion: '0.1.0' }, ctx)).ok, true);
@@ -126,8 +110,8 @@ test('verify: a pack cannot add an action type the client does not know', () => 
 
 test('review checklist lists shapes, priors and signing steps', () => {
   const md = P.reviewMarkdown(build());
-  assert.match(md, /ships as C1/);
-  assert.match(md, /held: fewer than 3 runs/);
+  assert.match(md, /W1 Answer to Linear issue/);
+  assert.doesNotMatch(md, /cohort|rollback|revokes/);
   assert.match(md, /two of the three offline keys/);
 });
 

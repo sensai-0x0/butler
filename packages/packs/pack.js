@@ -3,7 +3,8 @@
  * build()  turns the founders' team exports (apps/extension/lib/teamlog.js format) into a draft
  *          workflow pack in the technical spec's format: manifest + body, unsigned.
  * sign()   adds one Ed25519 signature over the canonical manifest.
- * verify() runs the spec's device-side checks 1 to 5 (cohort, rule 6, stays on the device).
+ * verify() runs the device-side checks: signatures, content hash, no downgrade, expiry, minClient,
+ *          known action types. Staged rollout and revocation are deferred (ADR 0011).
  *
  * Pack v0 is hand-written from dogfood, so the 20-contributor minimum does not apply to it.
  * The review checklist still flags shapes that come from a single contributor. */
@@ -18,7 +19,7 @@ const CORE = {
   W3: { plugin: 'gdocs', action: 'doc.append', undo: 'deleteRange', name: 'Chat to Google Doc' }
 };
 const WF_BY_ACTION = Object.fromEntries(Object.entries(CORE).map(([wf, c]) => [c.plugin + '.' + c.action, wf]));
-const DEFAULTS = { minRuns: 3, maxUndoRate: 0.2, maxFailRate: 0.5, priorStrength: 20, expiresDays: 45, minClient: '0.1.0' };
+const DEFAULTS = { priorStrength: 20, expiresDays: 45, minClient: '0.1.0' };
 
 // ---------- canonical JSON and hashing ----------
 function canonical(x) {
@@ -81,42 +82,27 @@ function build(exportsIn, opts) {
   }
   const exps = Array.from(latest.values());
 
-  // Aggregate shapes by action set (sites and gaps folded into distributions).
-  const shapes = new Map();
+  // Timing and trigger per core workflow, from its single-step runs. Chained runs are
+  // not mined into templates for the MVP (ADR 0011): chains are composed by the user.
+  const stats = {};
+  for (const wf of Object.keys(CORE)) stats[wf] = { runs: 0, contributors: new Set(), outcomes: {}, verbs: {}, gaps: {} };
   for (const x of exps) {
     for (const r of x.records) {
       const acts = actsOf(r.shape);
-      const k = acts.join(' | ');
-      const s = shapes.get(k) || { acts, runs: 0, contributors: new Set(), outcomes: {}, verbs: {}, gaps: {}, apps: {} };
+      if (acts.length !== 1) continue;
+      const s = stats[WF_BY_ACTION[acts[0]]];
       s.runs += 1;
       s.contributors.add(x.contributor);
       s.outcomes[r.outcome] = (s.outcomes[r.outcome] || 0) + 1;
       s.verbs[r.shape.trigger.verb] = (s.verbs[r.shape.trigger.verb] || 0) + 1;
-      s.apps[r.shape.trigger.app] = (s.apps[r.shape.trigger.app] || 0) + 1;
       for (const e of r.shape.edges) s.gaps[e.gap] = (s.gaps[e.gap] || 0) + 1;
-      shapes.set(k, s);
     }
   }
+  const rate = (s, k) => (s.runs ? (s.outcomes[k] || 0) / s.runs : 0);
+  for (const s of Object.values(stats)) Object.assign(s, { undoRate: rate(s, 'undone'), failRate: rate(s, 'failed'), verb: mode(s.verbs) || 'finish', gap: mode(s.gaps) || '<10s' });
 
-  const rate = (s, k) => (s.outcomes[k] || 0) / s.runs;
-  const rows = Array.from(shapes.values()).map((s) => {
-    const undoRate = rate(s, 'undone'), failRate = rate(s, 'failed');
-    const reasons = [];
-    if (s.runs < o.minRuns) reasons.push('fewer than ' + o.minRuns + ' runs');
-    if (undoRate > o.maxUndoRate) reasons.push('undo rate ' + Math.round(undoRate * 100) + '%');
-    if (failRate > o.maxFailRate) reasons.push('fail rate ' + Math.round(failRate * 100) + '%');
-    return Object.assign(s, { undoRate, failRate, verb: mode(s.verbs), gap: mode(s.gaps), include: !reasons.length, reasons });
-  }).sort((a, b) => b.runs - a.runs || a.acts.join().localeCompare(b.acts.join()));
-
-  // Templates: the three core workflows always ship (timing from dogfood when known);
-  // chains ship only if they pass the bars above.
-  const templates = [];
-  for (const wf of Object.keys(CORE)) {
-    const s = rows.find((r) => r.acts.length === 1 && WF_BY_ACTION[r.acts[0]] === wf);
-    templates.push(graph(wf, [CORE[wf].plugin + '.' + CORE[wf].action], (s && s.verb) || 'finish', (s && s.gap) || '<10s'));
-  }
-  let c = 0;
-  for (const s of rows) if (s.acts.length > 1 && s.include) { s.templateId = 'C' + (++c); templates.push(graph(s.templateId, s.acts, s.verb, s.gap)); }
+  // The three core workflows always ship; dogfood only sets their timing.
+  const templates = Object.keys(CORE).map((wf) => graph(wf, [CORE[wf].plugin + '.' + CORE[wf].action], stats[wf].verb, stats[wf].gap));
 
   // Accept prior per workflow from response counts, capped at priorStrength pseudo-counts
   // so two founders' habits never outweigh a new user's own first responses.
@@ -131,36 +117,23 @@ function build(exportsIn, opts) {
     acceptBeta[wf] = { alpha: +(1 + a * scale).toFixed(3), beta: +(1 + m * scale).toFixed(3) };
   }
 
-  // Chain transition prior: P(add step b | first step a), from included chains only.
-  // Denominator: every run that contained a, chained or not.
-  const transition = {};
-  const runsWith = (a) => rows.filter((r) => r.acts.includes(a)).reduce((n, r) => n + r.runs, 0);
-  for (const s of rows.filter((r) => r.acts.length === 2 && r.include)) {
-    for (const [a, b] of [[s.acts[0], s.acts[1]], [s.acts[1], s.acts[0]]]) {
-      transition[a] = transition[a] || {};
-      transition[a][b] = +(s.runs / runsWith(a)).toFixed(3);
-    }
-  }
-
   const body = {
     pack: PACK,
     version: o.version,
     templates,
-    priors: { acceptBeta, transition },
-    provenance: { kind: 'hand-written v0 from team dogfood', contributors: exps.length, runs: rows.reduce((n, r) => n + r.runs, 0), contributorRuleExempt: true }
+    priors: { acceptBeta },
+    provenance: { kind: 'hand-written v0 from team dogfood', contributors: exps.length, runs: exps.reduce((n, x) => n + x.records.length, 0), contributorRuleExempt: true }
   };
   const manifest = {
     pack: PACK,
     version: o.version,
     minClient: o.minClient,
     expires: new Date(now + o.expiresDays * 864e5).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    cohort: { stage: 0, percent: 100 },
     contentSha256: sha256(canonical(body)),
     templates: templates.map((t) => t.id),
-    revokes: [],
     signatures: []
   };
-  const report = { rows, totals, contributors: exps.length, droppedDuplicates: exportsIn.length - exps.length, opts: o };
+  const report = { stats, totals, contributors: exps.length, droppedDuplicates: exportsIn.length - exps.length, opts: o };
   return { manifest, body, report };
 }
 
@@ -180,8 +153,8 @@ function keygen() {
 }
 
 /**
- * Device-side checks 1 to 5 from the spec. pinned: { kid: publicKeyPem }.
- * installed: { version, revoked: [] } of the current pack, or null. Returns { ok, errors }.
+ * Device-side checks. pinned: { kid: publicKeyPem }.
+ * installed: { version } of the current pack, or null. Returns { ok, errors }.
  */
 function verify(manifest, body, ctx) {
   const errors = [];
@@ -198,7 +171,6 @@ function verify(manifest, body, ctx) {
   if (body.version !== manifest.version || body.pack !== manifest.pack) errors.push('body and manifest disagree on pack or version');
   const inst = ctx.installed;
   if (inst && cmpVersion(manifest.version, inst.version) <= 0) errors.push('version ' + manifest.version + ' is not newer than installed ' + inst.version);
-  if (inst && (inst.revoked || []).includes(manifest.version)) errors.push('version ' + manifest.version + ' is revoked');
   if (Date.parse(manifest.expires) <= (ctx.now || Date.now())) errors.push('pack expired');
   if (ctx.clientVersion && cmpVersion(ctx.clientVersion, manifest.minClient) < 0) errors.push('client ' + ctx.clientVersion + ' is older than minClient ' + manifest.minClient);
   const known = ctx.knownActions || TL.ACTIONS;
@@ -219,14 +191,14 @@ function reviewMarkdown(res) {
     '',
     'Draft built from ' + report.contributors + ' contributor export(s)' + (report.droppedDuplicates ? ' (' + report.droppedDuplicates + ' older duplicate export(s) ignored)' : '') + '. Unsigned. Content hash `' + manifest.contentSha256 + '`.',
     '',
-    '## Shapes',
+    '## Core workflows (single-step runs)',
     '',
-    '| Shape | Runs | Contributors | Undo | Fail | Trigger | Gap | Decision |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |'
+    '| Workflow | Runs | Contributors | Undo | Fail | Trigger | Gap |',
+    '| --- | --- | --- | --- | --- | --- | --- |'
   ];
-  for (const r of report.rows) {
-    lines.push('| ' + r.acts.join(' + ') + ' | ' + r.runs + ' | ' + r.contributors.size + ' | ' + pct(r.undoRate) + ' | ' + pct(r.failRate) + ' | ' + r.verb + ' | ' + r.gap + ' | ' +
-      (r.acts.length === 1 ? 'core template (timing)' : r.include ? 'ships as ' + r.templateId : 'held: ' + r.reasons.join(', ')) + (r.include && r.contributors.size < 2 && r.acts.length > 1 ? ' ⚠ one contributor' : '') + ' |');
+  for (const wf of Object.keys(CORE)) {
+    const r = report.stats[wf];
+    lines.push('| ' + wf + ' ' + CORE[wf].name + ' | ' + r.runs + ' | ' + r.contributors.size + ' | ' + pct(r.undoRate) + ' | ' + pct(r.failRate) + ' | ' + r.verb + ' | ' + r.gap + ' |');
   }
   lines.push('', '## Accept priors (capped at ' + report.opts.priorStrength + ' pseudo-counts)', '', '| Workflow | Shown | Accept | Dismiss | Ignore | Undo | Beta(α, β) |', '| --- | --- | --- | --- | --- | --- | --- |');
   for (const wf of Object.keys(CORE)) {
@@ -239,13 +211,9 @@ function reviewMarkdown(res) {
     '- [ ] Every export was produced by the extension and handed over by its owner; none was edited by hand.',
     '- [ ] `node packages/packs/build-pack.js` rebuilt the same `contentSha256` from the same exports on the second signer\'s machine.',
     '- [ ] No template uses an action, site or permission the installed client lacks (the verifier checks this; confirm it passed).',
-    '- [ ] Chains marked "one contributor" are habits you are both happy to suggest to every new user.',
     '- [ ] Accept priors look plausible: no workflow above 0.8 or below 0.2 mean without a reason.',
     '- [ ] `expires` (' + manifest.expires + ') and `minClient` (' + manifest.minClient + ') are right.',
-    '- [ ] `cohort` is stage 0 (internal dogfood). Change it only through the staged rollout (1/10/50/100%).',
-    '- [ ] `revokes` lists any bad earlier version.',
     '- [ ] Signed with two of the three offline keys (`node packages/packs/sign.js`), and `verify` passes with the pinned public keys.',
-    '- [ ] Previous two good packs are kept for rollback.',
     '');
   return lines.join('\n');
 }

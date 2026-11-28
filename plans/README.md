@@ -14,4 +14,4 @@ Markdown copies of the live planning docs. The live docs are the editing surface
 | `notes-for-mvp.md` | Repo only: what the POC proves, its shortcuts, and the MVP work list |
 | `linear/` | Linear import (44 issues) and setup steps |
 
-Diagrams are shown as one-line placeholders; see the live doc for the drawing. Checked against the live docs on 2026-11-28: text matches, except that ADR 0010 (value provenance) has since been added to `02`, `03` and `04` here and not yet in the live docs.
+Diagrams are shown as one-line placeholders; see the live doc for the drawing. Checked against the live docs on 2026-11-28: text matches, except that ADR 0010 (value provenance) has since been added to `02`, `03` and `04` here and not yet in the live docs. ADR 0011 defers provenance, staged rollout and revocation out of the MVP code; the plans still describe them as the M3 target.

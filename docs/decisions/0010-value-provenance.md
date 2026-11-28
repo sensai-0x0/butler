@@ -1,6 +1,6 @@
 # 0010. Infer data dependencies from value provenance on the device
 
-- Status: accepted
+- Status: deferred by 0011 (code removed from the MVP; restore from commit fe3b53f)
 - Date: 2026-11-28
 - Deciders: Sunyata
 - Linear: "Pattern miner builds graphs from provenance edges"
