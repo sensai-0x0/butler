@@ -79,8 +79,12 @@ async function run(msg, tabId) {
   // Chained steps all read the same source, so they have no data dependency: they run in parallel.
   const nodes = msg.steps.map((s, i) => ({ id: 's' + i, wf: s.wf, plugin: C.WORKFLOWS[s.wf].plugin, slots: s.slots, deps: s.deps || [] }));
   const send = (id, r) => { if (tabId != null) chrome.tabs.sendMessage(tabId, { type: 'runUpdate', runId, id, r: strip(r) }).catch(() => {}); };
-  const consumed = await provConsume(nodes, Date.now());
-  const results = await C.runGraph(nodes, (n) => P[n.plugin].act(n.slots, ctx), { maxConcurrent: 4, perPlugin: 2, onUpdate: send });
+  // Provenance matching reads only outputs of earlier runs, so it runs alongside the
+  // actions instead of in front of them: it adds no latency to the run.
+  const [consumed, results] = await Promise.all([
+    provConsume(nodes, Date.now()).catch(() => []),
+    C.runGraph(nodes, (n) => P[n.plugin].act(n.slots, ctx), { maxConcurrent: 4, perPlugin: 2, onUpdate: send })
+  ]);
 
   const steps = nodes.map((n) => ({ id: n.id, wf: n.wf, status: results[n.id].status, error: results[n.id].error, value: results[n.id].value }));
   await serial(async () => {
