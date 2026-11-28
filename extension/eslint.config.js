@@ -1,7 +1,7 @@
 'use strict';
 const globals = require('globals');
 module.exports = [
-  { ignores: ['node_modules/**'] },
+  { ignores: ['node_modules/**', 'dist/**'] },
   {
     files: ['**/*.js'],
     languageOptions: {

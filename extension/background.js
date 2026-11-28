@@ -1,10 +1,11 @@
 /* Butler service worker: single writer for the profile, action runner and undo log.
  * The ranker runs in the content script; this worker handles only writes and actions. */
-importScripts('lib/core.js', 'lib/extract.js', 'lib/secrets.js', 'plugins/plugins.js');
+importScripts('lib/core.js', 'lib/extract.js', 'lib/secrets.js', 'lib/teamlog.js', 'plugins/plugins.js');
 
 const C = globalThis.ButlerCore;
 const P = globalThis.ButlerPlugins;
 const S = globalThis.ButlerSecrets;
+const TL = globalThis.ButlerTeamLog;
 
 const DEFAULT_SETTINGS = {
   dryRun: true,
@@ -18,7 +19,8 @@ const DEFAULT_SETTINGS = {
   gdocsDocName: '',
   has: { linear: false, github: false },
   snoozeUntil: 0,
-  offSites: []
+  offSites: [],
+  teamExport: false // opt-in dogfood shape log; local only until the user exports it
 };
 const RUN_RETENTION = 7 * C.DAY;
 
@@ -34,6 +36,15 @@ async function load() {
     events: d.events || [],
     runs: (d.runs || []).filter((r) => Date.now() - r.ts < RUN_RETENTION)
   };
+}
+
+// Team telemetry export (dogfood): only when the user opted in. Shapes and counts only.
+async function teamUpdate(fn) {
+  return serial(async () => {
+    const d = await chrome.storage.local.get(['settings', 'teamLog']);
+    if (!(d.settings && d.settings.teamExport) || !d.teamLog) return;
+    await chrome.storage.local.set({ teamLog: fn(d.teamLog, Date.now()) });
+  });
 }
 
 async function logEvent(e) {
@@ -79,6 +90,8 @@ async function run(msg, tabId) {
     const rec = { runId, ts: Date.now(), site: msg.site, dryRun: ctx.dryRun, steps: steps.map((s) => ({ id: s.id, wf: s.wf, status: s.status, error: s.error, label: s.value && s.value.label, url: s.value && s.value.url, handle: s.value && s.value.handle })) };
     await chrome.storage.local.set({ runs: st.runs.concat([rec]).slice(-50), settings: st.settings });
   });
+  // Exact gap is converted to a coarse bucket inside addRun and never stored.
+  await teamUpdate((log, now) => TL.addRun(log, { runId, site: msg.site, trigger: msg.trigger, gapMs: msg.gapMs, steps: steps.map((s) => s.wf), statuses: steps.map((s) => s.status) }, now));
   return { runId, results: steps.map((s) => ({ id: s.id, wf: s.wf, status: s.status, error: s.error, label: s.value && s.value.label, url: s.value && s.value.url })) };
 }
 
@@ -110,6 +123,7 @@ async function undo(runId) {
     await chrome.storage.local.set({ profile, runs, settings });
   });
   for (const wf of new Set(rec.steps.map((s) => s.wf))) await logEvent({ verb: 'undo', wf, app: rec.site, input: 'key' });
+  await teamUpdate((log, now) => { let l = TL.markUndone(log, rec.runId); for (const wf of new Set(rec.steps.map((s) => s.wf))) l = TL.count(l, wf, 'undo', now); return l; });
   return { ok: true, lines };
 }
 
@@ -119,7 +133,11 @@ const handlers = {
     const st = await load();
     return { profile: st.profile, settings: st.settings, availability: availability(st.settings) };
   },
-  async shown(m) { await logEvent({ verb: 'shown', wf: m.wf, app: m.site, features: m.features }); return true; },
+  async shown(m) {
+    await logEvent({ verb: 'shown', wf: m.wf, app: m.site, features: m.features });
+    await teamUpdate((log, now) => TL.count(log, m.wf, 'shown', now));
+    return true;
+  },
   async response(m) {
     await serial(async () => {
       const st = await load();
@@ -133,6 +151,7 @@ const handlers = {
       await chrome.storage.local.set({ profile: p });
     });
     await logEvent({ verb: m.response, wf: m.wf, app: m.site, input: m.input, features: m.features });
+    await teamUpdate((log, now) => TL.count(log, m.wf, m.response, now));
     return true;
   },
   async habit(m) {
@@ -186,11 +205,42 @@ const handlers = {
     const d = await chrome.storage.local.get(null);
     return { exportedAt: new Date().toISOString(), note: 'Butler profile export. Tokens are not included.', profile: d.profile, settings: Object.assign({}, d.settings, { has: undefined }), events: d.events || [], runs: d.runs || [] };
   },
+  async teamStatus() {
+    const d = await chrome.storage.local.get(['settings', 'teamLog']);
+    const log = d.teamLog;
+    return { on: !!(d.settings && d.settings.teamExport), runs: log ? log.records.length : 0, shapes: log ? new Set(log.records.map((r) => r.key)).size : 0 };
+  },
+  async teamSet(m) {
+    // Turning the export off deletes the log: nothing lingers that the user no longer agreed to.
+    return serial(async () => {
+      const st = await load();
+      const on = !!m.on;
+      const d = await chrome.storage.local.get('teamLog');
+      const teamLog = on ? (d.teamLog || Object.assign(TL.defaultLog(), { contributor: TL.newContributorId((n) => crypto.getRandomValues(new Uint8Array(n))) })) : null;
+      await chrome.storage.local.set({ settings: Object.assign(st.settings, { teamExport: on }) });
+      if (teamLog) await chrome.storage.local.set({ teamLog }); else await chrome.storage.local.remove('teamLog');
+      return on;
+    });
+  },
+  async teamExport() {
+    const d = await chrome.storage.local.get('teamLog');
+    if (!d.teamLog) throw new Error('Team export is off');
+    return TL.buildExport(d.teamLog, Date.now());
+  },
+  async teamClear() {
+    // Clearing also rotates the contributor id, so old and new exports cannot be linked.
+    return serial(async () => {
+      const d = await chrome.storage.local.get('teamLog');
+      if (!d.teamLog) return false;
+      await chrome.storage.local.set({ teamLog: Object.assign(TL.defaultLog(), { contributor: TL.newContributorId((n) => crypto.getRandomValues(new Uint8Array(n))) }) });
+      return true;
+    });
+  },
   async deleteAll(m) {
     return serial(async () => {
       const { settings } = await load();
-      await chrome.storage.local.remove(['profile', 'events', 'runs']);
-      const keep = m.tokens ? Object.assign({}, DEFAULT_SETTINGS) : Object.assign({}, settings, { gdocsDocId: '', gdocsDocName: '' });
+      await chrome.storage.local.remove(['profile', 'events', 'runs', 'teamLog']);
+      const keep = m.tokens ? Object.assign({}, DEFAULT_SETTINGS) : Object.assign({}, settings, { gdocsDocId: '', gdocsDocName: '', teamExport: false });
       if (m.tokens) { await S.wipe(); await chrome.storage.session.clear(); }
       await chrome.storage.local.set({ profile: C.defaultProfile(), settings: keep });
       return true;

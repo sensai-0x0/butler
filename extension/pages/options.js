@@ -42,19 +42,131 @@ $('saveLinear').addEventListener('click', async () => {
   $('linearKey').value = '';
   const r = await call('linearTeams');
   if (!r.ok) status('linearStatus', r.error, false);
-  await load();
+  await 
+async function team() {
+  const r = await call('teamStatus');
+  if (!r.ok) return;
+  $('teamExport').checked = r.data.on;
+  status('teamStatus', r.data.on ? r.data.runs + ' run(s), ' + r.data.shapes + ' shape(s)' : 'off', r.data.on);
+  for (const id of ['teamDownload', 'teamPreview', 'teamClear']) $(id).disabled = !r.data.on;
+  if (!r.data.on) { $('teamJson').hidden = true; $('teamJson').textContent = ''; }
+}
+$('teamExport').addEventListener('change', (e) => call('teamSet', { on: e.target.checked }).then(team));
+$('teamPreview').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  $('teamJson').hidden = false;
+  $('teamJson').textContent = r.ok ? JSON.stringify(r.data, null, 2) : r.error;
+});
+$('teamDownload').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  if (!r.ok) return status('teamStatus', r.error, false);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'butler-team-export-' + r.data.exportedWeek + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('teamClear').addEventListener('click', () => call('teamClear').then(team));
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.teamLog) team(); });
+
+load();
+team();
   if (r.ok) status('linearStatus', r.data.length + ' team(s) loaded', true);
 });
 $('saveGithub').addEventListener('click', async () => {
   const v = $('githubToken').value.trim();
   if (v) await call('saveSecrets', { patch: { githubToken: v } });
   $('githubToken').value = '';
-  await load();
+  await 
+async function team() {
+  const r = await call('teamStatus');
+  if (!r.ok) return;
+  $('teamExport').checked = r.data.on;
+  status('teamStatus', r.data.on ? r.data.runs + ' run(s), ' + r.data.shapes + ' shape(s)' : 'off', r.data.on);
+  for (const id of ['teamDownload', 'teamPreview', 'teamClear']) $(id).disabled = !r.data.on;
+  if (!r.data.on) { $('teamJson').hidden = true; $('teamJson').textContent = ''; }
+}
+$('teamExport').addEventListener('change', (e) => call('teamSet', { on: e.target.checked }).then(team));
+$('teamPreview').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  $('teamJson').hidden = false;
+  $('teamJson').textContent = r.ok ? JSON.stringify(r.data, null, 2) : r.error;
+});
+$('teamDownload').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  if (!r.ok) return status('teamStatus', r.error, false);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'butler-team-export-' + r.data.exportedWeek + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('teamClear').addEventListener('click', () => call('teamClear').then(team));
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.teamLog) team(); });
+
+load();
+team();
 });
 $('connectGoogle').addEventListener('click', async () => {
   await save({ googleClientId: $('googleClientId').value.trim() });
   const r = await call('googleConnect');
-  await load();
+  await 
+async function team() {
+  const r = await call('teamStatus');
+  if (!r.ok) return;
+  $('teamExport').checked = r.data.on;
+  status('teamStatus', r.data.on ? r.data.runs + ' run(s), ' + r.data.shapes + ' shape(s)' : 'off', r.data.on);
+  for (const id of ['teamDownload', 'teamPreview', 'teamClear']) $(id).disabled = !r.data.on;
+  if (!r.data.on) { $('teamJson').hidden = true; $('teamJson').textContent = ''; }
+}
+$('teamExport').addEventListener('change', (e) => call('teamSet', { on: e.target.checked }).then(team));
+$('teamPreview').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  $('teamJson').hidden = false;
+  $('teamJson').textContent = r.ok ? JSON.stringify(r.data, null, 2) : r.error;
+});
+$('teamDownload').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  if (!r.ok) return status('teamStatus', r.error, false);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'butler-team-export-' + r.data.exportedWeek + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('teamClear').addEventListener('click', () => call('teamClear').then(team));
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.teamLog) team(); });
+
+load();
+team();
   status('googleStatus', r.ok ? 'signed in' : r.error, r.ok);
 });
+
+async function team() {
+  const r = await call('teamStatus');
+  if (!r.ok) return;
+  $('teamExport').checked = r.data.on;
+  status('teamStatus', r.data.on ? r.data.runs + ' run(s), ' + r.data.shapes + ' shape(s)' : 'off', r.data.on);
+  for (const id of ['teamDownload', 'teamPreview', 'teamClear']) $(id).disabled = !r.data.on;
+  if (!r.data.on) { $('teamJson').hidden = true; $('teamJson').textContent = ''; }
+}
+$('teamExport').addEventListener('change', (e) => call('teamSet', { on: e.target.checked }).then(team));
+$('teamPreview').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  $('teamJson').hidden = false;
+  $('teamJson').textContent = r.ok ? JSON.stringify(r.data, null, 2) : r.error;
+});
+$('teamDownload').addEventListener('click', async () => {
+  const r = await call('teamExport');
+  if (!r.ok) return status('teamStatus', r.error, false);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'butler-team-export-' + r.data.exportedWeek + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('teamClear').addEventListener('click', () => call('teamClear').then(team));
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.teamLog) team(); });
+
 load();
+team();

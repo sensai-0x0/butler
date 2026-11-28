@@ -122,8 +122,9 @@
     const r = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
     offer(el, kind, { text, rect: r });
   }
-  document.addEventListener('copy', () => setTimeout(() => onCopyOrSelect('copy'), 0), true);
-  document.addEventListener('mouseup', () => setTimeout(() => onCopyOrSelect('select'), 30), true);
+  // Only real user gestures count: a page can dispatch synthetic copy and mouse events.
+  document.addEventListener('copy', (e) => { if (e.isTrusted) setTimeout(() => onCopyOrSelect('copy'), 0); }, true);
+  document.addEventListener('mouseup', (e) => { if (e.isTrusted) setTimeout(() => onCopyOrSelect('select'), 30); }, true);
 
   // ---------- suggestion state ----------
   let state = 'hidden'; // hidden | chip | preview | menu | running | receipt
@@ -187,6 +188,9 @@
   function hint(key) { send('hint', { key }); }
 
   window.addEventListener('keydown', (e) => {
+    // The closed Shadow DOM is not a security boundary: the page can synthesise key events.
+    // Never run, chain, undo or dismiss on a keyboard event the page dispatched.
+    if (!e.isTrusted) return;
     if (state === 'hidden' || inCode()) {
       if (e.altKey && e.code === 'KeyZ' && !inCode() && lastRun && Date.now() - lastRun.ts < C.UNDO_WINDOW) { eat(e); doUndo(); }
       return;
@@ -256,7 +260,10 @@
     cur.status = {};
     steps.forEach((s, i) => { cur.status['s' + i] = { status: 'queued' }; });
     setState('running');
-    const r = await send('run', { steps });
+    // Gap from answer finish (or chip shown) to run. The worker turns it into a coarse
+    // bucket for the opt-in team log; the exact value is never stored there.
+    const gapMs = Math.round(performance.now() - (cur.finishedAt != null ? cur.finishedAt : cur.shownAt));
+    const r = await send('run', { steps, trigger: cur.trigger, gapMs });
     if (!cur) return;
     if (!r.ok) { cur.runError = r.error || 'run failed'; setState('receipt'); return; }
     lastRun = { runId: r.data.runId, ts: Date.now() };
@@ -390,6 +397,7 @@
   }
 
   function onClick(e) {
+    if (!e.isTrusted) return;
     const t = e.target.closest('[data-a]');
     if (!t) return;
     const a = t.getAttribute('data-a');
@@ -431,10 +439,17 @@
   window.addEventListener('resize', () => { if (state !== 'hidden') position(); });
   window.addEventListener('scroll', () => { if (state !== 'hidden') position(); }, true);
 
+  /* @dev-only:start */
   // Test hook: lets the headless test see state without reaching into the closed shadow root.
-  document.documentElement.addEventListener('butler:probe', () => {
-    document.documentElement.setAttribute('data-butler-state', state);
-    document.documentElement.setAttribute('data-butler-text', rootEl ? rootEl.innerText.slice(0, 2000) : '');
-    document.documentElement.setAttribute('data-butler-latency', cur && cur.latencyMs != null ? String(cur.latencyMs) : '');
-  });
+  // It exposes chip text to the page, so it is stripped from release builds by
+  // scripts/build-release.js, and even in source it only arms in an unpacked (dev) install:
+  // store installs always carry update_url in their manifest.
+  if (!('update_url' in chrome.runtime.getManifest())) {
+    document.documentElement.addEventListener('butler:probe', () => {
+      document.documentElement.setAttribute('data-butler-state', state);
+      document.documentElement.setAttribute('data-butler-text', rootEl ? rootEl.innerText.slice(0, 2000) : '');
+      document.documentElement.setAttribute('data-butler-latency', cur && cur.latencyMs != null ? String(cur.latencyMs) : '');
+    });
+  }
+  /* @dev-only:end */
 })();

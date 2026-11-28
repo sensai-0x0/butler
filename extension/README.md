@@ -87,3 +87,11 @@ content/main.js        answer detection, chip UI (Shadow DOM), keyboard
 pages/                 options, profile, popup
 test/                  unit tests and headless e2e
 ```
+
+## Team dogfood export (opt-in)
+
+Settings → **Team dogfood export**. Off by default. When on, Butler keeps a local log of the shape of each run (site, trigger, which steps, one coarse gap bucket, the week) and response counts. No text, titles, links, teams, repos or exact times. Use **See exactly what is exported**, then **Export to a file** and hand the file over yourself. Turning it off, or Delete everything, deletes the log. The files feed `tools/pack/` (pack v0).
+
+## Release build
+
+`npm run build` writes `dist/butler-extension/` without tests or tooling and strips the `butler:probe` test hook. Package that folder for the Web Store, never the source folder.

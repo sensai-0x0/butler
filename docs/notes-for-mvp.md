@@ -113,9 +113,14 @@ Not proven: anything on the real chatgpt.com and claude.ai, the real APIs, real 
 3. Should an accept followed by heavy edits in Linear or GitHub within minutes (seen through the APIs) count as a hidden partial undo in the trust controller?
 4. Should Butler capture Tab while the user's focus is inside the site's composer?
 
-## Bundle contents
+## Repo layout
 
-- `butler-extension/`: the POC source (load unpacked; see its `README.md`)
-- `notes-for-mvp.md`: this file
-- `docs/`: Markdown export of the PRD, Architecture, Technical spec, Roadmap, UX, Roadmap to first paying user, and the team plan
-- `screenshots/chip-preview.png`: the preview chip from the headless run
+- `extension/`: the POC source (load unpacked; see its `README.md`)
+- `docs/notes-for-mvp.md`: this file
+- `docs/`: the PRD, Architecture, Technical spec, Roadmap, UX, Roadmap to first paying user, and the team plan
+- `docs/assets/chip-preview.png`: the preview chip from the headless run
+
+## Done since the handoff
+
+- `event.isTrusted` checks on every captured input, and the `butler:probe` hook gated and stripped from release builds (ADR 0009).
+- Opt-in team dogfood export and the pack v0 builder, signer and verifier (ADR 0008).

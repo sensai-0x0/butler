@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { chromium } = require('playwright');
+const TL = require('../lib/teamlog.js');
 
 const EXT = path.resolve(__dirname, '..');
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log('  ok  ' + m); };
@@ -87,6 +88,16 @@ async function waitState(page, want, ms) {
   await sleep(500);
   for (const p of ctx.pages()) if (p.url().includes('options.html')) await p.close(); // onInstalled opens options
 
+  console.log('Team export: opt in from Settings');
+  const setup = await ctx.newPage();
+  await setup.goto('chrome-extension://' + extId + '/pages/options.html');
+  await sleep(300);
+  assert(!(await setup.isChecked('#teamExport')), 'team export is off by default');
+  assert(!(await sw.evaluate(() => chrome.storage.local.get('teamLog'))).teamLog, 'no team log before opting in');
+  await setup.check('#teamExport');
+  await sleep(300);
+  await setup.close();
+
   console.log('ChatGPT: code answer -> GitHub chip, preview, chain, run, undo');
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('page: ' + e.message));
@@ -133,6 +144,10 @@ async function waitState(page, want, ms) {
   const blob = JSON.stringify(st);
   assert(!/Cannot read properties|obj\?\.items|Steps to reproduce/.test(blob), 'no answer text in stored profile, events or runs');
   assert(st.events.every((e) => !('text' in e)), st.events.length + ' typed events, no text field');
+  assert(st.teamLog.records.length === 1, 'team log recorded the run');
+  const tr = st.teamLog.records[0];
+  assert(tr.outcome === 'undone' && tr.key === 'chatgpt.finish > github.issue.create | linear.issue.create @<10s', 'team record is the content-free shape, marked undone: ' + tr.key);
+  assert(st.teamLog.counts[TL.isoWeek(Date.now())].W2.accept === 1 && st.teamLog.counts[TL.isoWeek(Date.now())].W2.undo === 1, 'team counts recorded accept and undo');
 
   console.log('Claude: long summary -> Doc chip, Esc dismiss');
   const c = await ctx.newPage();
@@ -143,6 +158,12 @@ async function waitState(page, want, ms) {
   await c.evaluate(() => window.stream(['<h2>Summary</h2>', '<p>' + 'In summary, the key points of the research are these. '.repeat(40) + '</p>', '<h2>Next</h2><ul><li>TODO: write the intro</li></ul>']));
   p = await waitState(c, 'chip');
   assert(/docs\.new|Google Doc/.test(p.text), 'chip suggests Chat to Google Doc: "' + p.text.split('\n')[0] + '"');
+  await c.evaluate(() => {
+    for (const key of ['Tab', 'Tab', 'Escape']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', altKey: true, bubbles: true }));
+  });
+  await sleep(300);
+  assert((await probe(c)).state === 'chip', 'page-synthesised Tab, Esc and Alt+Z are ignored (isTrusted)');
   await c.keyboard.press('Escape');
   await sleep(300);
   assert((await probe(c)).state === 'hidden', 'Esc dismisses the chip');
@@ -176,6 +197,7 @@ async function waitState(page, want, ms) {
       await sleep(400);
       const after = await sw.evaluate(() => chrome.storage.local.get(null));
       assert(after.profile.workflows.W2.responses === 0 && !(after.events || []).length, 'Delete everything wipes the profile and events');
+      assert(!after.teamLog && !after.settings.teamExport, 'Delete everything also deletes the team log and turns the export off');
     }
     await e.close();
   }
@@ -188,6 +210,7 @@ async function waitState(page, want, ms) {
   const teams = await msg({ type: 'linearTeams' });
   assert(teams.ok && teams.data[0].key === 'MOB', 'Linear teams loaded through the API');
   await msg({ type: 'saveSettings', patch: { dryRun: false, githubRepo: 'acme/api-server' } });
+  await msg({ type: 'teamSet', on: true });
   const stored = JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(null)));
   assert(!/lin_api_TEST|github_pat_TEST/.test(stored), 'tokens are not in chrome.storage (content scripts cannot read them)');
   await page.bringToFront();
@@ -207,6 +230,22 @@ async function waitState(page, want, ms) {
   await sleep(800);
   assert(apiCalls.some((c) => c.method === 'PATCH' && c.body.state === 'closed') && apiCalls.some((c) => /issueArchive/.test(c.body.query || '')), 'undo closed the GitHub issue and archived the Linear issue');
   await opt.close();
+
+  console.log('Team export: export, validate, opt out');
+  const tx = await ctx.newPage();
+  await tx.goto('chrome-extension://' + extId + '/pages/options.html');
+  await sleep(300);
+  const exp = await tx.evaluate(() => new Promise((r) => chrome.runtime.sendMessage({ type: 'teamExport' }, r)));
+  assert(exp.ok && !TL.validateExport(exp.data).length, 'export passes the strict validator');
+  const ej = JSON.stringify(exp.data);
+  assert(!/runId|TypeError|boom|acme|MOB|https?:/.test(ej), 'export holds no run ids, text, repos, teams or links');
+  assert(exp.data.records.length === 1 && exp.data.records[0].outcome === 'undone', 'export has the live run, marked undone (' + exp.data.records.length + ')');
+  await tx.click('#teamPreview');
+  assert(/butler\.team-export/.test(await tx.textContent('#teamJson')), '"See exactly what is exported" shows the file');
+  await tx.uncheck('#teamExport');
+  await sleep(300);
+  assert(!(await sw.evaluate(() => chrome.storage.local.get('teamLog'))).teamLog, 'opting out deletes the team log');
+  await tx.close();
 
   assert(!external.length, 'no network requests outside the fixtures: ' + JSON.stringify(external));
   assert(!errors.length, 'no console or page errors' + (errors.length ? ': ' + errors.join('; ') : ''));
