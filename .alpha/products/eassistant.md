@@ -42,13 +42,38 @@ Two-party data is the product, so the Butler rule "one user, one device" cannot 
 - **Ownership:** the exec owns the workspace (their mailbox, calendar, preference model). The EA owns their own working notes and behavioural data.
 - **Delegation grants:** per scope and per action class (read calendar, draft email, send internal email, accept invites from internal domains). Time-boxed and revocable, shown to both parties.
 - **Two models, one shared layer:**
-  - *Exec preference model* (how the exec likes things: meeting lengths, who gets a same-day reply, tone). Learned from exec approvals and **EA corrections**; the EA's edits are the best labels the system will ever get.
-  - *EA workflow model* (how this assistant works), visible only to the EA, never used to score them.
+  - *Exec preference model* (how the exec likes things: meeting lengths, who gets a same-day reply, tone). The **one trained model**. Its labels come only from the exec's ratings of decisions (see "How it learns: two loops").
+  - *Workflow state* (how this exec and assistant pair get work done: steps, slots, order, templates). Changed directly by the assistant's feedback, with no training step. Visible to the EA, never used to score them.
   - *Shared commitment ledger*: what is owed, by whom, by when. Both parties see the same view.
 - **Third-party content:** counterparts' emails are processed for the exec's benefit only, never used to train shared models, and never leave the tenant.
 - **Compliance:** EA behavioural data is employee monitoring data under GDPR (and works-council rules in Germany and elsewhere). Purpose limitation (flow, not evaluation) must be in the contract and in the code.
 
 **Where it runs.** Email and calendar live in the cloud, and anticipation has to work while the exec's laptop is shut, so an always-on server agent is unavoidable. The privacy answer is not "on device" but **per-tenant isolation in confidential compute** (TEE-backed inference, per-tenant keys the vendor cannot use, no cross-tenant training on content). Devices still host the fast interactive layer and the local copy of the preference model.
+
+## How it learns: two loops (decided, Nov 28, 2026)
+
+> The executive rates the assistant's decision and this trains one model, and the assistant's feedback helps make the workflow better immediately. (Sunyata)
+
+| | Slow loop: outcome | Fast loop: process |
+| --- | --- | --- |
+| Who gives the signal | The executive | The assistant (human EA) |
+| What it targets | The **decision**: was this the right meeting to accept, the right reply, the right priority? | The **workflow**: which steps, which slots, which template, in what order |
+| Signal | One-key rating in the daily brief: keep, adjust, reverse. A reversal is the strongest negative, like Butler's undo | Edits, reorders, slot fixes, "always do X for this sender", skipped steps |
+| What it changes | The one preference model, by training (batched, nightly) | The workflow graph and slot memory, immediately, from the current run onward |
+| Speed | Days; needs many ratings | Seconds; one correction is enough |
+| Failure if mixed | Process noise ("used the wrong template") gets learned as a preference | Exec taste gets hard-coded into one assistant's routine |
+
+**Label semantics.** An exec rating is a label on the **outcome of a decision**, whoever or whatever made it (agent or assistant). An assistant's feedback is a label on the **process**, and it is applied, not learned. Keeping the two apart answers the conflict raised earlier: when the assistant steers toward what the exec should want (protect focus time) and the exec's behaviour says otherwise, the assistant changes how the work is done, and the exec's ratings decide what the model believes. If the exec keeps reversing the assistant's focus-time defaults, the model learns that; the assistant sees it and can raise it with the exec in person.
+
+**Ratings are about decisions, never about the assistant.** The exec's rating trains the model; it must not become a performance record. Enforced in the product, not only in policy:
+
+1. **Rate the item, not the person.** The rating screen shows the decision and its context, not who made it. The rating scale is keep, adjust, reverse, never stars or scores.
+2. **No roll-ups.** No per-assistant approval rate, trend, leaderboard or export exists anywhere: not in the UI, not in the API, not in admin reports. Ratings are stored as training labels keyed to the decision, with the actor field dropped once training data is built.
+3. **Symmetric visibility.** The assistant sees every rating on decisions in their queue, at the same time as it lands. Nothing about the assistant is visible to the exec that the assistant cannot see.
+4. **Short retention.** Raw ratings are kept only until the next training run plus a rollback window (proposal: 30 days); the model keeps the learning, not the record.
+5. **Contract and works-council language** states the purpose is flow, and the code above is what makes that claim checkable.
+
+**Cold start and sparsity.** Execs rate rarely. Keep the rating to one key inside the daily brief, rate only a sample (decisions above a novelty or stakes threshold), and treat implicit exec behaviour (re-opening a declined invite, rewriting a sent draft) as weak ratings. The fast loop carries quality until the slow loop has enough labels.
 
 ## Architecture in brief
 
@@ -59,7 +84,8 @@ Two-party data is the product, so the Butler rule "one user, one device" cannot 
 | Planner | Rolling 72-hour plan: what must be prepared, by whom, by when. Re-plans on every calendar or inbox change; full re-plan nightly |
 | Preparers | Generative workers: briefs, draft replies, agendas, reschedule proposals. Output is staged, never sent, until autonomy allows |
 | Router | Decides who handles each item (agent, EA, exec) from the delegation grants and the autonomy level |
-| Trust and autonomy controller | Per action class, per party: what may be done silently, with notice or only after approval |
+| Trust and autonomy controller | Per action class: what may be done silently, with notice or only after approval. Autonomy moves on exec ratings (outcome), not on assistant edits |
+| Workflow memory | Applies assistant feedback to the graph and slots immediately (fast loop) |
 | Interactive surface | Exec: a short daily brief and one-key approvals. EA: a queue with drafts and context |
 
 ## Latency
@@ -110,8 +136,8 @@ Sell to the assistant, close with the exec. EA communities and chief-of-staff ne
 | Inference cost per exec | Medium | Every event goes through an LLM; budget per exec per day and a small-model-first cascade |
 | Past autonomous scheduling agents struggled | Medium | Narrow, fully autonomous scheduling was not enough on its own; breadth plus a human in the loop is the bet |
 
-**Moats:** (1) the exec preference model trained on EA corrections, which is costly to rebuild and grows with tenure; (2) the commitment ledger as the shared source of truth between exec and EA (switching means losing it); (3) a cross-suite connector and trust layer the platform owners will not build for each other.
+**Moats:** (1) the exec preference model trained on exec ratings, plus the workflow memory built from assistant feedback, both costly to rebuild and growing with tenure; (2) the commitment ledger as the shared source of truth between exec and EA (switching means losing it); (3) a cross-suite connector and trust layer the platform owners will not build for each other.
 
 ## Advanced question
 
-The preference model learns from EA corrections, but a good EA corrects the agent toward what the exec *should* want (protect focus time, decline low-value meetings) rather than what the exec reveals in their own behaviour. When the two signals disagree, whose labels should win, and how do you make that choice visible to both parties without turning the model into a referee in their working relationship?
+The slow loop learns from ratings of decisions that the fast loop has already reshaped, so the exec is rating a moving process. How do you keep the preference model's labels counterfactually clean (was the decision wrong, or was it the version of the workflow that existed that day?) without logging enough about each run to rebuild exactly what the assistant did, which is the surveillance record the design promises not to keep?

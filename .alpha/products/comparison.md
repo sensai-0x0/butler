@@ -45,7 +45,7 @@ Butler's privacy story works because there is one party and one device. EAssista
 | --- | --- | --- |
 | Workflow graph model and orchestrator (DAG, joins, idempotency, undo in reverse order) | **Direct reuse** | Add a `deadline` on nodes and a `scheduled` trigger kind; run in the cloud as well as the extension |
 | Plugin contract (`observe`, `act`, `health`, `manifest`) | **Direct reuse** | Add `principal` (on whose behalf), `actor` (who acts) and `reversibility` (undoable, compensable, final) to the manifest |
-| Trust controller (τ, spacing, undo weighs most) | **Reuse the mechanism** | Becomes the autonomy controller: one τ per action class and party; two raters (EA approves, exec ratifies); level changes need explicit consent, not only drift |
+| Trust controller (τ, spacing, undo weighs most) | **Reuse the mechanism** | Becomes the autonomy controller: one τ per action class, moved by exec ratings only; assistant feedback goes to workflow memory instead (see two loops below); level changes need explicit consent, not only drift |
 | Signed packs (2-of-3 Ed25519, staged rollout, rollback) | **Direct reuse** | Same trust chain for EA playbook packs ("board meeting prep") |
 | Shape library (20-contributor floor, coarse timing) | Reuse for shapes | Contributors are tenants, not devices |
 | Profile engine (shrinkage prior, Markov, logistic ranker) | Partial | Good for routing and timing; the planner and drafting need LLMs |
@@ -54,6 +54,22 @@ Butler's privacy story works because there is one party and one device. EAssista
 | Keyboard command set (run, skip, alternatives, chain, undo) | Reuse | Becomes the exec's approval surface in the daily brief |
 
 **New for EAssistant:** mail, calendar and docs connectors with webhooks; commitment extractor; rolling planner; generative preparers; delegation and consent service; confidential compute runtime with per-tenant keys; audit log visible to both parties; cost controls for inference per exec.
+
+## Two learning loops, mapped onto Butler
+
+Decided for EAssistant: the exec's rating of the assistant's decisions trains **one** preference model (slow loop, outcome), and the assistant's feedback improves the workflow **immediately** (fast loop, process). Butler already has both loops; it just gets both signals from one person.
+
+| Butler today | Signal | EAssistant equivalent | Who signals |
+| --- | --- | --- | --- |
+| Online logistic ranker and τ, moved by accept, ignore, dismiss, undo | Was this the right suggestion? (outcome) | Preference model and per-class autonomy, moved by keep, adjust, reverse | Exec |
+| Undo (+1.0, strongest negative) | The action cost the user effort | Reverse (strongest negative) | Exec |
+| Slot memory and preview edits (team, repo, labels, doc) applied on the next run | How should it be done? (process) | Workflow memory: steps, slots, templates, order | Assistant |
+| Heavy edit (+0.6 on τ) | Mixed: both outcome and process | **Split:** an assistant's edit changes workflow memory only and does not move τ; only the exec's rating moves autonomy | Both, kept apart |
+| Chains repeated 3 times become saved workflows | Process | Assistant corrections repeated 3 times become a saved rule | Assistant |
+
+**The one change to Butler's model:** heavy edit is a single signal in Butler that means "wrong outcome" and "wrong process" at once. For EAssistant it must be split, because the two meanings come from different people with different authority. Build the shared trust controller with a `signal_target` field (outcome or process) from day one; Butler sets both for a heavy edit, EAssistant routes them separately. It is one field and costs nothing in Butler.
+
+**Why the split protects the assistant.** If assistant edits moved τ, autonomy would read as a score of the assistant's judgement. With the split, autonomy depends only on whether decisions turned out right for the exec, ratings are keyed to decisions with the actor dropped, and no per-assistant roll-up exists (full rules in [eassistant.md](eassistant.md#how-it-learns-two-loops-decided-nov-28-2026)).
 
 ## Latency
 
@@ -72,12 +88,12 @@ The price gap is about 20x ($12 versus $150 to $500) because the anchor differs:
 - **Different motions.** Butler is bottom-up and community-led; EAssistant is founder-led, high-touch and needs security paperwork. Running both with two people at once would stall both.
 - **Shared risk:** platform owners closing the gap (AI vendors for Butler, office suites for EAssistant). Both answers are the same: own the cross-tool layer and the trust calibration, which no single platform has a reason to build for its competitors.
 - **Brand risk.** Butler's promise is "the server never sees your content". EAssistant needs a server that processes content. Shipping both under one brand without a clear line will weaken Butler's strongest asset. Keep separate names, separate privacy pages and separate data planes.
-- **Moats:** Butler's moat is architectural privacy and per-user timing; EAssistant's is the exec preference model trained on EA corrections and the shared commitment ledger. EAssistant's moat is stronger and arrives sooner, because two-party labels are dense and high quality.
+- **Moats:** Butler's moat is architectural privacy and per-user timing; EAssistant's is the exec preference model trained on exec ratings, the workflow memory built from assistant feedback, and the shared commitment ledger. EAssistant's moat is stronger and arrives sooner, because the fast loop improves from the first correction while the slow loop accumulates outcome labels.
 
 ## Recommendations
 
 1. **Ship Butler first.** It is specified, scoped to 3 workflows and already on a 32-week plan to first revenue. It is also where the shared engine gets hardened cheaply, on low-stakes, undoable actions.
-2. **Build once, now, at almost no cost:** add `principal`, `actor` and `reversibility` to the plugin manifest; add `party` to the event schema; generalise the trust controller to a per-action-class autonomy level (Butler uses L1 and L2 only); add `deadline` and `scheduled` to the graph model. Write these as an ADR before M1.
+2. **Build once, now, at almost no cost:** add `principal`, `actor` and `reversibility` to the plugin manifest; add `signal_target` (outcome or process) to trust-controller events; add `party` to the event schema; generalise the trust controller to a per-action-class autonomy level (Butler uses L1 and L2 only); add `deadline` and `scheduled` to the graph model. Write these as an ADR before M1.
 3. **Validate EAssistant in parallel with interviews only** (10 exec and EA pairs during Butler's P1 and P2), not code. The test: do EAs see it as their tool, and will execs pay $150+ for lead time?
 4. **Start the EAssistant build after Butler's P4 gate** (35% acceptance, 40% week-4 retention). By then the graph engine, plugin contract and trust controller are proven in production.
 5. **Bridge product:** Butler's open "founding team" offer (roadmap open question) is a natural first EAssistant pilot: one exec, one assistant, Butler's engine plus a calendar and email plugin, autonomy capped at L2.
