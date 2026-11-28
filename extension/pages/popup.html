@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Butler</title><link rel="stylesheet" href="common.css">
+<style>body{width:320px}main{padding:12px}section{padding:10px;margin-bottom:10px}button{padding:5px 9px;font-size:13px}.runs div{font-size:12px;padding:3px 0;border-bottom:1px solid var(--line)}</style></head>
+<body><main>
+  <h2>Butler <span class="pill" id="mode"></span></h2>
+  <p class="help" id="state"></p>
+  <section>
+    <div class="row">
+      <button id="snooze">Snooze 1 h</button>
+      <button id="dry">Dry run</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label class="check" style="margin:0"><input type="checkbox" id="offChatgpt"> <span>Off on ChatGPT</span></label>
+      <label class="check" style="margin:0"><input type="checkbox" id="offClaude"> <span>Off on Claude</span></label>
+    </div>
+  </section>
+  <section>
+    <h2>Recent runs</h2>
+    <div class="runs" id="runs"></div>
+  </section>
+  <div class="row"><button id="profile">Your profile</button><button id="options">Settings</button></div>
+</main><script src="popup.js"></script></body>
+</html>

@@ -1,0 +1,28 @@
+# Privacy- and security-critical paths need review from both founders.
+# TODO: add the co-founder's GitHub handle next to @metacogna-lab on each line below.
+
+# Default
+*                                   @metacogna-lab
+
+# Telemetry and aggregation: what may ever leave the device
+/extension/lib/teamlog.js           @metacogna-lab
+/extension/lib/core.js              @metacogna-lab
+/docs/03-technical-spec.md          @metacogna-lab
+
+# Pack building, signing and verification
+/tools/pack/                        @metacogna-lab
+/packs/                             @metacogna-lab
+
+# Token storage and permissions
+/extension/lib/secrets.js           @metacogna-lab
+/extension/manifest.json            @metacogna-lab
+/extension/plugins/                 @metacogna-lab
+
+# Code that runs on third-party pages
+/extension/content/                 @metacogna-lab
+
+# Release build (strips the test hook)
+/extension/scripts/build-release.js @metacogna-lab
+
+# Repo rules themselves
+/.github/                           @metacogna-lab
